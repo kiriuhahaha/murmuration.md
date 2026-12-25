@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Murmuration: отзыв</title>
+<!-- Постоянный адрес печатного QR-кода. Папку /o/ не удалять и не переименовывать.
+     Куда ведёт код, написано в файле link.txt рядом. -->
+<style>
+html,body{height:100%;margin:0}
+body{background:#0635FF;color:#D9FF0B;font:600 20px/1.4 system-ui,sans-serif;display:grid;place-items:center;text-align:center}
+a{display:inline-block;margin-top:20px;padding:16px 28px;border-radius:999px;background:#D9FF0B;color:#0635FF;text-decoration:none}
+#fail{display:none}
+</style>
+</head>
+<body>
+<main>
+<div id="wait">Открываем опрос</div>
+<div id="fail">Не получилось открыть<br><a href="">Попробовать ещё раз</a><br><a href="https://t.me/murmuration_md">Наш Telegram</a></div>
+<noscript><a href="link.txt">Ссылка на опрос</a></noscript>
+</main>
+<script>
+(function(){
+  function fail(){document.getElementById('wait').style.display='none';document.getElementById('fail').style.display='block'}
+  var timer=setTimeout(fail,8000);
+  fetch('link.txt?t='+Date.now(),{cache:'no-store'})
+    .then(function(r){if(!r.ok)throw 0;return r.text()})
+    .then(function(t){
+      t=t.trim().split(/\s+/)[0];
+      if(!/^https?:\/\//i.test(t))t='https://'+t;
+      var u=new URL(t);
+      if(u.hostname.indexOf('.')<0)throw 0;
+      clearTimeout(timer);location.replace(u.href);
+    }).catch(function(){clearTimeout(timer);fail()});
+})();
+</script>
+</body>
+</html>
