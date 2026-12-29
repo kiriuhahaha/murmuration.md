@@ -12,12 +12,15 @@ const PARTNERS = [
   ["FitSweet", null, "fitsweet.webp"],
   ["Munch Moldova", "https://www.instagram.com/munchmoldova", "munch.webp"],
   ["Soulmate Center", "https://www.instagram.com/soulmate.center/", "soulmate.webp"],
+  ["Traktor Business Community", null, "T"],
+  ["Woman Up", null, "W"],
   ["VaraVara", "https://www.instagram.com/varavara.md", "varavara.webp"],
   ["Noi.md", "https://noi.md/ru/", "noi-md.webp"],
   ["Total Gravura", "https://www.instagram.com/totalgravura/", "total-gravura.webp"],
   ["Mi-e dor", "https://www.instagram.com/mi.e.dor/", "mie-dor.webp"],
   ["Q-Group", "https://www.instagram.com/qgroup.tech_md/", "q-group.webp"],
-  ["Lovers Club Music", "https://www.instagram.com/lovers_club_music/", "lovers-club.webp"]
+  ["Lovers Club Music", "https://www.instagram.com/lovers_club_music/", "lovers-club.webp"],
+  ["XSpace Events", "https://www.instagram.com/xspace_events/", "xspace.webp"]
 ];
 const SPEED = 45; /* скорость ленты, пикселей в секунду */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
