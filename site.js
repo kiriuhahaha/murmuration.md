@@ -66,7 +66,7 @@ document.addEventListener("click", e => {
   let hold = 0, fast = false;
   const slow = () => { clearTimeout(hold); v.playbackRate = 1; };
   box.addEventListener("pointerdown", k => {
-    fast = false; if (k.button || v.paused || k.target.closest(".like")) return;
+    fast = false; if (k.button || v.paused || k.target.closest("button")) return;
     const r = box.getBoundingClientRect(), p = (k.clientX - r.left) / r.width; if (p > .36 && p < .64) return;
     clearTimeout(hold); hold = setTimeout(() => { fast = true; v.playbackRate = 2; }, 260);
   });
@@ -75,12 +75,6 @@ document.addEventListener("click", e => {
   o.addEventListener("click", k => { k.stopPropagation(); if (fast) { fast = false; return; } if (!box.contains(k.target)) shut(); else if (!v.controls) { if (v.paused) v.play(); else v.pause(); } });
   v.addEventListener("ended", shut); x.focus();
 });
-/* пасхалка: нажал на сердечко, и ты 777-й; второе нажатие снимает лайк */
-document.addEventListener("click", e => {
-  const b = e.target.closest(".like"); if (!b) return;
-  e.stopPropagation(); const on = b.getAttribute("aria-pressed") !== "true";
-  $$(`.like[data-like="${b.dataset.like}"]`).forEach(x => x.setAttribute("aria-pressed", on));
-}, true);
 addEventListener("keydown", e => { if (!$(".vbox")) return; if (e.key === "Escape") shut(); if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopImmediatePropagation(); }, true);
 
 /* ---------- RU / RO ---------- */
@@ -246,9 +240,10 @@ if (fan && deck) {
   const own = [...fan.children], cap = $(".nav .cap"), stage = fan.closest(".scene");
   /* видео выглядит как Reels, фото как пост в ленте Instagram; лайк настоящий на вид и всегда 777-й */
   const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, ava = '<i><img src="img/ava.webp" alt="" width="132" height="132"></i>';
-  const talk = I('<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>'), send = I('<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>'), save = I('<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>');
+  const B = (what, n, name, d, extra = "") => `<button class="act-i${what === "like" ? " like" : ""}" type="button" data-do="${what}" data-n="${n}"${/like|save/.test(what) ? ' aria-pressed="false"' : ""} aria-label="${name}">${I(d)}${extra}</button>`;
   own.forEach((x, n) => {
-    const s = $(".shot", x), like = `<button class="like" type="button" data-like="${n}" aria-pressed="false" aria-label="Нравится / Îmi place">${I('<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>')}<em>777</em></button>`;
+    const s = $(".shot", x), like = B("like", n, "Нравится / Îmi place", '<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>', "<em>777</em>"),
+      talk = B("talk", n, "Комментарии / Comentarii", '<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>', "<em></em>"), send = B("send", n, "Отправить другу / Trimite unui prieten", '<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>'), save = B("save", n, "Сохранить / Salvează", '<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>');
     if ($(".play", s)) {
       s.insertAdjacentHTML("beforeend", `<div class="ig"><b class="ig-t">Reels</b><span class="ig-r">${like}${talk}${send}${save}</span><span class="ig-b">${ava}<b>murmuration.md</b></span><span class="ig-l"></span></div>`);
     } else {
@@ -259,6 +254,7 @@ if (fan && deck) {
     }
   });
   own.forEach(x => { const y = x.cloneNode(true); y.setAttribute("aria-hidden", "true"); fan.append(y); });
+  dispatchEvent(new Event("mm-feed"));
   const li = [...fan.children];
   let a = 0, x0 = null, moved = 0; /* сама не крутится: листает только человек */
   li.forEach((x, n) => x.style.setProperty("--i", n));

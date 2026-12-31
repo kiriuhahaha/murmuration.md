@@ -528,14 +528,14 @@ html:not(.deck) .flip{display:none}
 .post>img{flex:1 1 0;min-height:0;height:0;object-position:50% 45%}
 .post svg{flex:none;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
 .po-h{display:flex;align-items:center;gap:8px;padding:8px 10px}.po-h i{width:28px;height:28px}.po-h b{flex:1;font-size:13px;white-space:nowrap}.po-h svg{width:20px;stroke-width:2.6}
-.po-f{padding:8px 10px 11px}.po-a{display:flex;align-items:center;gap:12px}.po-a>svg:last-child{margin-left:auto}
+.po-f{padding:8px 10px 11px}.po-a{display:flex;align-items:center;gap:12px}.po-a>:last-child{margin-left:auto}
 .po-f p{margin:7px 0 0;font-size:12px;line-height:1.3;max-width:none}.po-f small{display:block;margin-top:2px;font-size:11px;opacity:.6}
-.like{position:relative;display:flex;align-items:center;padding:0;border:0;background:none;color:inherit;font:700 13px/1 "Kodchasan MM",sans-serif;cursor:pointer;pointer-events:none}
-.front .like,.reel .like{pointer-events:auto}.like::before{content:"";position:absolute;inset:-11px -7px}
-.like svg{transition:fill .15s}.like em{font-style:normal;max-width:0;opacity:0;overflow:hidden;transition:max-width .3s var(--ease),max-height .3s var(--ease),opacity .25s,margin .3s var(--ease)}
+.act-i{position:relative;display:flex;align-items:center;padding:0;border:0;background:none;color:inherit;font:700 13px/1 "Kodchasan MM",sans-serif;cursor:pointer;pointer-events:none}
+.front .act-i,.reel .act-i{pointer-events:auto}.act-i::before{content:"";position:absolute;inset:-11px -7px}
+.act-i svg{transition:fill .15s}.act-i em{font-style:normal}.like em{font-style:normal;max-width:0;opacity:0;overflow:hidden;transition:max-width .3s var(--ease),max-height .3s var(--ease),opacity .25s,margin .3s var(--ease)}
 .like[aria-pressed=true] svg{fill:#ff3040;stroke:#ff3040;animation:beat .5s var(--ease)}
 .po-a .like[aria-pressed=true] em{max-width:40px;margin-left:6px;opacity:1}
-.ig .like{flex-direction:column}.ig .like em{max-width:none;max-height:0}.ig .like[aria-pressed=true] em{max-height:18px;margin-top:4px;opacity:1}
+.ig .act-i{flex-direction:column}.ig .like em{max-width:none;max-height:0}.ig .like[aria-pressed=true] em{max-height:18px;margin-top:4px;opacity:1}
 @keyframes beat{0%{transform:scale(.6)}45%{transform:scale(1.38)}100%{transform:none}}
 @media(prefers-reduced-motion:reduce){.like[aria-pressed=true] svg{animation:none}}
 @media(min-width:760px){.shot.post{font-size:14px}.po-h{padding:10px 13px}.po-h i{width:32px;height:32px}.po-h b{font-size:14.5px}.po-f{padding:10px 13px 14px}.po-f p{font-size:13.5px}.po-f small{font-size:12px}}
@@ -600,3 +600,28 @@ html:not(.deck) .flip{display:none}
 /* игрок с мячом на телефоне: кадр шире, поэтому мяч и стопы видны целиком при любой высоте рамки */
 @media(max-width:759px){.view .solo img{object-position:49% 50%}}
 @media(min-width:760px) and (max-aspect-ratio:1/1){.view{top:auto;height:auto;aspect-ratio:.72}.view .solo img{object-position:44% 50%}}
+/* 31.12: комментарии, «отправить», «сохранить» */
+[data-do=save][aria-pressed=true] svg{fill:currentColor;animation:beat .4s var(--ease)}
+.po-a [data-do=talk] em{margin-left:5px}.ig [data-do=talk] em{margin-top:3px;font-size:12px}
+.sheet{--kb:0px;position:fixed;z-index:60;inset:0;display:flex;align-items:flex-end;justify-content:center;background:rgba(19,22,44,.62);opacity:0;transition:opacity .25s;overscroll-behavior:contain}
+.sheet.in{opacity:1}
+.sh{width:min(100%,460px);max-height:calc(100% - var(--kb) - 40px);margin-bottom:var(--kb);display:flex;flex-direction:column;padding:0 20px calc(18px + env(safe-area-inset-bottom));border-radius:26px 26px 0 0;background:var(--white);color:var(--navy);transform:translateY(100%);transition:transform .4s var(--ease);text-align:left}
+.sheet.in .sh{transform:none}
+.sh-h{flex:none;display:flex;align-items:center;justify-content:space-between;margin:0;padding:18px 0 12px;font:700 17px/1.2 "Benzin",sans-serif}
+.sh-x{width:44px;height:44px;margin:-8px -10px -8px 0;padding:12px;border:0;background:none;color:inherit;cursor:pointer}.sh-x svg{display:block;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round}
+.sh-l{min-height:120px;overflow-y:auto;overscroll-behavior:contain;margin:0;padding:4px 0;list-style:none;display:grid;gap:16px;align-content:start}
+.sh-l li{display:flex;gap:12px;font-size:15.5px;line-height:1.35}.sh-l p{margin:3px 0 0;max-width:none;overflow-wrap:anywhere;min-width:0}
+.sh-l i{flex:none;display:grid;place-items:center;width:36px;height:36px;border-radius:50%;overflow:hidden;background:var(--orange);font:700 15px/1 "Benzin",sans-serif}.sh-l i img{display:block;width:100%;height:100%}
+.sh-l li button{min-height:32px;padding:0;border:0;background:none;color:inherit;font:600 13px/1 "Kodchasan MM",sans-serif;opacity:.65;cursor:pointer}
+.sh-n{flex:none;margin:14px 0 10px;max-width:none;font-size:13.5px;line-height:1.35}.sh-n a{color:var(--blue);font-weight:600}
+.sh-f{flex:none;display:flex;gap:8px}.sh-f input{flex:1;min-width:0;height:50px;padding:0 18px;border:2px solid var(--navy);border-radius:99px;background:#fff;color:var(--navy);font:500 16px/1 "Kodchasan MM",sans-serif}
+.sh-f button{flex:none;height:50px;padding:0 18px;border:0;border-radius:99px;background:var(--blue);color:var(--white);font:700 12.5px/1 "Benzin",sans-serif;cursor:pointer}
+.sh-p{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.sh-p button{min-height:58px;padding:9px 13px;border:2px solid var(--navy);border-radius:16px;background:none;color:var(--navy);font:600 14.5px/1.2 "Kodchasan MM",sans-serif;text-align:left;cursor:pointer}
+.sh-p button[aria-pressed=true]{background:var(--lime)}
+.sh-q{margin:14px 0;padding:14px 16px;max-width:none;border-radius:18px 18px 18px 4px;background:var(--blue);color:var(--white);font-weight:600;font-size:16px;line-height:1.35}
+.sh-a{display:flex;flex-wrap:wrap;gap:8px}.sh-a a,.sh-a button{flex:1 1 auto;display:flex;align-items:center;justify-content:center;min-height:50px;padding:0 14px;border:2px solid var(--navy);border-radius:99px;background:none;color:var(--navy);font:700 12.5px/1 "Benzin",sans-serif;text-decoration:none;cursor:pointer}
+.sh-a .main{flex-basis:100%;background:var(--lime);font-size:14px}
+.toast{position:fixed;z-index:70;left:50%;top:84px;padding:13px 20px;border-radius:99px;background:var(--navy);color:var(--white);box-shadow:0 0 0 2px var(--lime);font-weight:600;font-size:15px;line-height:1.2;white-space:nowrap;opacity:0;transform:translate(-50%,-20px);transition:opacity .25s,transform .35s var(--ease);pointer-events:none}.toast.in{opacity:1;transform:translate(-50%,0)}
+@media(min-width:760px){.sheet{align-items:center}.sh{margin-bottom:0;padding-bottom:22px;border-radius:28px;transform:translateY(30px) scale(.97)}}
+@media(max-width:339px){.po-f{padding:7px 8px 8px}.po-a{gap:6px}.post .po-a svg{width:17px;height:17px}.ig-r{gap:11px}}
