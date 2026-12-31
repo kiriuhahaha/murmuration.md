@@ -2,27 +2,28 @@
 "use strict";
 /* ПАРТНЁРЫ. Чтобы добавить: положи логотип в папку logos/ и допиши строку [имя, ссылка, логотип].
    Нет ссылки: null. Нет логотипа: вместо файла напиши 1–2 буквы. Лента общая для обеих страниц. */
+/* лента едет вправо: первые двое видны сразу, следующие въезжают слева с конца списка */
 const PARTNERS = [
-  ["Generation Moldova", "https://www.instagram.com/generation_moldova/", "generation.webp"],
-  ["Morshynska", "https://www.instagram.com/morshynska.ua/", "morshynska.webp"],
-  ["Ritma", null, "ritma.webp"],
-  ["Vladalina", "https://www.instagram.com/vladalina.md/", "vladalina.webp"],
-  ["Close Party", null, "close-party.webp"],
-  ["Masha Pilates Studio", null, "masha.webp"],
-  ["FitSweet", null, "fitsweet.webp"],
-  ["Munch Moldova", "https://www.instagram.com/munchmoldova", "munch.webp"],
-  ["Soulmate Center", "https://www.instagram.com/soulmate.center/", "soulmate.webp"],
-  ["Traktor Business Community", "https://www.instagram.com/traktor.business.community/", "traktor.webp"],
-  ["Woman Up", "https://www.instagram.com/woman.up.community/", "woman-up.webp"],
   ["VaraVara", "https://www.instagram.com/varavara.md", "varavara.webp"],
-  ["Noi.md", "https://noi.md/ru/", "noi-md.webp"],
-  ["Total Gravura", "https://www.instagram.com/totalgravura/", "total-gravura.webp"],
-  ["Mi-e dor", "https://www.instagram.com/mi.e.dor/", "mie-dor.webp"],
-  ["Q-Group", "https://www.instagram.com/qgroup.tech_md/", "q-group.webp"],
+  ["Morshynska", "https://www.instagram.com/morshynska.ua/", "morshynska.webp"],
+  ["XSpace Events", "https://www.instagram.com/xspace_events/", "xspace.webp"],
   ["Lovers Club Music", "https://www.instagram.com/lovers_club_music/", "lovers-club.webp"],
-  ["XSpace Events", "https://www.instagram.com/xspace_events/", "xspace.webp"]
+  ["Q-Group", "https://www.instagram.com/qgroup.tech_md/", "q-group.webp"],
+  ["Mi-e dor", "https://www.instagram.com/mi.e.dor/", "mie-dor.webp"],
+  ["Total Gravura", "https://www.instagram.com/totalgravura/", "total-gravura.webp"],
+  ["Noi.md", "https://noi.md/ru/", "noi-md.webp"],
+  ["Soulmate Center", "https://www.instagram.com/soulmate.center/", "soulmate.webp"],
+  ["Munch Moldova", "https://www.instagram.com/munchmoldova", "munch.webp"],
+  ["FitSweet", null, "fitsweet.webp"],
+  ["Masha Pilates Studio", null, "masha.webp"],
+  ["Close Party", null, "close-party.webp"],
+  ["Vladalina", "https://www.instagram.com/vladalina.md/", "vladalina.webp"],
+  ["Ritma", null, "ritma.webp"],
+  ["Woman Up", "https://www.instagram.com/woman.up.community/", "woman-up.webp"],
+  ["Traktor Business Community", "https://www.instagram.com/traktor.business.community/", "traktor.webp"],
+  ["Generation Moldova", "https://www.instagram.com/generation_moldova/", "generation.webp"]
 ];
-const SPEED = 65; /* скорость ленты, пикселей в секунду */
+const SPEED = 90; /* скорость ленты, пикселей в секунду */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
 const watch = (el, fn) => { if (el && "IntersectionObserver" in window) new IntersectionObserver(e => fn(e[e.length - 1].isIntersecting)).observe(el); };

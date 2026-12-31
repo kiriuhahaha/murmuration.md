@@ -1,165 +1,98 @@
-/* Стая. На компьютере летит за курсором и обводит кнопки, на телефоне просто летает по странице.
-   Движение то же, что в прошлой версии сайта. Над текстом птицы бледнеют, чтобы не мешать читать. */
+/* Стая стрижей на фоне: крупнее, мягче, за текстом и фото. Просто летит, внимания не требует.
+   Каждая птица заранее нарисована с размытием, поэтому на телефоне это почти ничего не стоит. */
 (() => {
 "use strict";
 if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-const TOUCH = !matchMedia("(hover:hover) and (pointer:fine)").matches;
-const canvas = soft => { const c = document.createElement("canvas"); c.className = "sky" + (soft ? " soft" : ""); c.setAttribute("aria-hidden", "true"); document.body.append(c); return c; };
-const cvS = TOUCH ? null : canvas(true), cv = canvas(false);
-const ctx = cv.getContext("2d"), ctxS = cvS && cvS.getContext("2d");
+const TOUCH = !matchMedia("(hover:hover) and (pointer:fine)").matches, DECK = document.documentElement.classList.contains("deck");
+const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
+cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
+document.body.insertBefore(cv, document.querySelector("main"));
 const N = "#13162c", B = "#0635FF", L = "#D9FF0B", O = "#FC6728", F = "#F7F8FF";
-const COL = { dark: [F,F,F,F,F,F,L,L,O,F], blue: [F,F,F,F,F,L,L,F,F,F], light: [N,N,N,N,B,B,B,N,O,N], orange: [N,N,N,F,F,F,B,B,N,N] };
-const CALM = { dark: "#A9AED6", blue: "#C9D3FF", light: N, orange: N };
-const ACC = { dark: L, blue: L, light: B, orange: N };
-const birds = [], shocks = [], grid = new Map(), CELL = 40;
-const pointer = { x: -9999, y: -9999, active: false, last: 0 };
-let W = 0, H = 0, target = null, scrollV = 0, lastY = scrollY, time = 0, frame = 0, tones = [], quiet = [];
+const COL = { dark: [F, F, B, F, L, O], blue: [F, F, F, L, F, F], light: [B, N, B, O, B, N], lime: [N, N, B, N, N, B], orange: [N, F, N, F, N, F] };
+const ALPHA = { dark: .42, blue: .5, light: .3, lime: .26, orange: .42 };
+const FRAMES = 10, SIZE = 96, SOFT = [1.4, 2.8, 4.6]; /* близкие, средние, дальние */
+const birds = [];
+let W = 0, H = 0, dpr = 1, time = 0, last = 0, raf = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0;
 
-const makeBird = () => {
-  const a = Math.random() * Math.PI * 2, cr = 40 + Math.sqrt(Math.random()) * 150;
-  return { x: W + 40 + Math.random() * W * .35, y: H * .6 + (Math.random() - .5) * H * .5, vx: -2 - Math.random(), vy: (Math.random() - .5) * .5,
-    r: (W < 700 ? 5 : 3.8) + Math.pow(Math.random(), 2.2) * (W < 700 ? 4.5 : 3.2), flap: Math.random() * Math.PI * 2, fs: .16 + Math.random() * .08, ci: Math.random() * 10 | 0,
-    ox: Math.cos(a) * cr, oy: Math.sin(a) * cr * .75, layer: Math.random(), u: 0, hot: 0, eng: 0, dim: 0, soft: 0, pace: .75 + Math.random() * .5 };
+/* силуэт стрижа сверху, клювом вправо. w: размах крыльев от 0 до 1 */
+const swift = (c, w) => {
+  const y = .34 + .66 * w, t = -.3 - .5 * (1 - w);
+  c.beginPath(); c.moveTo(.5, 0); c.quadraticCurveTo(.4, .085, .22, .09);
+  c.bezierCurveTo(.2, .42 * y, .02, .8 * y, t, y); c.bezierCurveTo(-.12 + t * .2, .66 * y, -.06, .34 * y, -.12, .1);
+  c.quadraticCurveTo(-.34, .075, -.74, .2); c.lineTo(-.5, 0); c.lineTo(-.74, -.2); c.quadraticCurveTo(-.34, -.075, -.12, -.1);
+  c.bezierCurveTo(-.06, -.34 * y, -.12 + t * .2, -.66 * y, t, -y); c.bezierCurveTo(.02, -.8 * y, .2, -.42 * y, .22, -.09);
+  c.quadraticCurveTo(.4, -.085, .5, 0); c.closePath(); c.fill();
+};
+/* размытие через тень: работает и в Safari */
+const cache = {};
+const sheet = (col, soft) => cache[col + soft] || (cache[col + soft] = (() => {
+  const s = document.createElement("canvas"); s.width = SIZE * FRAMES; s.height = SIZE; const c = s.getContext("2d");
+  c.shadowColor = col; c.shadowBlur = SOFT[soft] * 2; c.shadowOffsetX = 4000;
+  for (let i = 0; i < FRAMES; i++) { c.save(); c.translate(SIZE * (i + .5) - 4000, SIZE / 2); c.scale(SIZE * .38, SIZE * .38); swift(c, i / (FRAMES - 1)); c.restore(); }
+  return s;
+})());
+
+const make = i => {
+  const depth = i % 5 < 1 ? 0 : i % 5 < 3 ? 1 : 2, small = W < 700, a = Math.random() * 6.28;
+  return { x: Math.random() * W, y: Math.random() * H, vx: 1, vy: 0, a, depth, r: (small ? [20, 15, 11] : [23, 16, 11])[depth] * (.85 + Math.random() * .4),
+    v: [1.25, 1, .75][depth] * (.85 + Math.random() * .3), f: Math.random() * 6.28, g: Math.random() * 6.28, ci: i % 6, k: Math.random() };
 };
 const resize = () => {
   const same = innerWidth === W && birds.length;
-  W = innerWidth; H = innerHeight;
-  const dpr = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 2, Math.sqrt(3.2e6 / (W * H)));
-  cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  if (cvS) { cvS.width = Math.round(W * .3); cvS.height = Math.round(H * .3); ctxS.setTransform(.3, 0, 0, .3, 0, 0); }
-  if (same) return; /* на телефоне прячется адресная строка: стаю не трогаем */
+  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 1.5, Math.sqrt(2.6e6 / (W * H)));
+  cv.width = W * dpr; cv.height = H * dpr;
+  if (same) return;
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
-  const want = Math.round((TOUCH ? 40 : Math.min(560, Math.max(180, W * H / 2300))) * (weak ? .6 : 1));
-  while (birds.length < want) birds.push(makeBird());
-  birds.length = want; birds.forEach((b, i) => { b.u = (i + .5) / want; });
+  birds.length = 0; const n = Math.round((W < 700 ? 24 : Math.min(84, W * H / 17000)) * (weak ? .7 : 1)); for (let i = 0; i < n; i++) birds.push(make(i));
 };
-const toneEls = [...document.querySelectorAll("section,.ribbon")].map(el => [el, el.matches(".on-blue") ? "blue" : el.matches(".on-orange") ? "orange" : el.matches(".on-white,.on-lime,.ribbon") ? "light" : "dark"]);
-const quietEls = [...document.querySelectorAll("h2,h3,.scene p,summary,.top>*,.foot-t,.fan,.foot,.f,.chips,.pick button,.tales,.view,.one-pic,.pic")];
-const rects = () => {
-  tones = []; quiet = [];
-  for (const [el, tone] of toneEls) { const r = el.getBoundingClientRect(); if (r.bottom > 0 && r.top < H) tones.push([r.top, r.bottom, tone]); }
-  for (const el of quietEls) { if (DECK && el.closest(".scene:not(.on)")) continue; const r = el.getBoundingClientRect(); if (r.bottom > -40 && r.top < H + 40 && r.width) quiet.push([r.left - 14, r.top - 14, r.right + 14, r.bottom + 14]); }
-};
-const DECK = document.documentElement.classList.contains("deck");
-let tone = DECK && document.querySelector(".scene.on").dataset.tone || "dark", rush = 0;
-const toneAt = y => { if (DECK) return tone; let t = "dark"; for (const q of tones) if (y > q[0] && y < q[1]) t = q[2]; return t; };
-/* мягкий контур вокруг кнопки */
-const capsule = (r, u, pad) => {
-  const cx = r.left + r.width / 2, cy = r.top + r.height / 2, h = r.height, e = Math.max(0, r.width / 2 - h * .25), rx = h * .5 + pad * 1.15, ry = h * .5 + pad * .8;
-  const arc = Math.PI * (rx + ry) / 2; let d = (u % 1 + 1) % 1 * (4 * e + 2 * arc);
-  if (d < 2 * e) return [cx - e + d, cy - ry]; d -= 2 * e;
-  if (d < arc) { const a = -Math.PI / 2 + d / arc * Math.PI; return [cx + e + Math.cos(a) * rx, cy + Math.sin(a) * ry]; } d -= arc;
-  if (d < 2 * e) return [cx + e - d, cy + ry]; d -= 2 * e;
-  const a = Math.PI / 2 + d / arc * Math.PI; return [cx - e + Math.cos(a) * rx, cy + Math.sin(a) * ry];
-};
-const roam = t => { const s = t * .00005; return TOUCH || W < 700 ? [W * (.5 + .36 * Math.sin(s * 5.2)), H * (.5 + .34 * Math.sin(s * 3.8 + 1))] : [W * (.76 + .16 * Math.sin(s * 1.3)), H * (.5 + .28 * Math.sin(s * 1.9 + 1))]; };
-/* плавная пружина: скорость не рвётся при смене цели */
-const glide = (b, gx, gy, k, cap, dt) => {
-  const kk = k * b.pace, c = 2 * Math.sqrt(kk), sub = dt > 1.2 ? 2 : 1, h = dt / sub;
-  for (let s = 0; s < sub; s++) {
-    let ax = (gx - b.x) * kk - b.vx * c, ay = (gy - b.y) * kk - b.vy * c; const A = Math.hypot(ax, ay);
-    if (A > .55) { ax *= .55 / A; ay *= .55 / A; }
-    b.vx += ax * h; b.vy += ay * h;
-    const sp = Math.hypot(b.vx, b.vy); if (sp > cap) { b.vx *= cap / sp; b.vy *= cap / sp; }
-    b.x += b.vx * h; b.y += b.vy * h;
-  }
-  return Math.hypot(gx - b.x, gy - b.y);
-};
+const first = document.querySelector(".scene.on") || document.querySelector(".scene");
+const name = el => el.dataset.bg === "lime" ? "lime" : el.dataset.tone;
+let tone = first ? name(first) : "dark";
+
 const step = dt => {
-  time += dt * 16.67;
-  if (pointer.active && performance.now() - pointer.last > 2600) pointer.active = false;
-  let tr = target && target.getBoundingClientRect(); if (tr && (tr.bottom < -50 || tr.top > H + 50)) tr = null;
-  const mode = performance.now() < rush ? "rush" : tr ? "target" : pointer.active ? "follow" : "idle", sv = scrollV, R = roam(time);
-  if (mode === "idle") { grid.clear(); for (const b of birds) { const k = (b.x / CELL | 0) * 1000 + (b.y / CELL | 0); const a = grid.get(k); if (a) a.push(b); else grid.set(k, [b]); } }
+  time += dt * .0167;
+  lx += (px - lx) * .02 * dt; ly += (py - ly) * .02 * dt;
+  /* две волны ведут стаю по широкой дуге, рядом птицы держат общий курс */
+  const wind = Math.sin(time * .11) * .55 + Math.sin(time * .047 + 2) * .35;
   for (const b of birds) {
-    let hotT = 0, dimT = 1;
-    if (mode === "rush") { b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= .985; b.vy *= .985; b.dim += (1 - b.dim) * .3; b.eng = 1; b.soft *= .8; b.flap += .5 * dt; continue; }
-    if (mode === "target") {
-      const [gx, gy] = capsule(tr, b.u + time * .00003, 10 + b.layer * 14 + Math.sin(time * .0018 + b.u * 40) * 1.5);
-      if (glide(b, gx, gy, .012, 10, dt) < 60) hotT = 1;
-    } else if (mode === "follow") {
-      const c = Math.cos(time * .0007), s = Math.sin(time * .0007);
-      glide(b, pointer.x + b.ox * c - b.oy * s, pointer.y + b.ox * s + b.oy * c, .0045, 7, dt);
-    } else {
-      let ax = 0, ay = 0, cx = 0, cy = 0, avx = 0, avy = 0, sx = 0, sy = 0, n = 0; const gx = b.x / CELL | 0, gy = b.y / CELL | 0;
-      for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++) {
-        const arr = grid.get((gx + ox) * 1000 + gy + oy); if (!arr) continue;
-        for (const o of arr) { if (o === b) continue; const dx = b.x - o.x, dy = b.y - o.y, d2 = dx * dx + dy * dy;
-          if (d2 < 1600) { n++; cx += o.x; cy += o.y; avx += o.vx; avy += o.vy; if (d2 < 256 && d2 > .01) { sx += dx / d2; sy += dy / d2; } } }
-      }
-      if (n) { ax += (avx / n - b.vx) * .05 + (cx / n - b.x) * .0016; ay += (avy / n - b.vy) * .05 + (cy / n - b.y) * .0016; }
-      const dx = R[0] - b.x, dy = R[1] - b.y, dA = Math.hypot(dx, dy) + 1, f = Math.min(1, dA / 160), fa = Math.sin(b.x * .003 + time * .0003) * Math.cos(b.y * .004 - time * .00025) * Math.PI * 2;
-      ax += dx / dA * .045 * f + Math.cos(fa) * .02 + sx * 1.1; ay += dy / dA * .045 * f + Math.sin(fa) * .02 + sy * 1.1 - sv * .02;
-      dimT = TOUCH ? .9 : .4; b.y -= sv * .16; b.vx += ax * dt; b.vy += ay * dt;
-      const sp = Math.hypot(b.vx, b.vy), max = 1.9 * (1 + Math.min(Math.abs(sv) * .05, 1.4));
-      if (sp > max) { const q = 1 - Math.min(1, .08 * dt) * (1 - max / sp); b.vx *= q; b.vy *= q; } else if (sp < .6 && sp > 0) { b.vx *= 1 + .02 * dt; b.vy *= 1 + .02 * dt; }
-      b.x += b.vx * dt; b.y += b.vy * dt;
-      const m = TOUCH ? 20 : 60;
-      if (b.x < m) b.vx += .08 * dt; else if (b.x > W - m) b.vx -= .08 * dt;
-      if (b.y < m + 40) b.vy += .08 * dt; else if (b.y > H - m) b.vy -= .08 * dt;
-    }
-    let sT = 0;
-    if (!(mode === "target" && b.hot > .4)) for (const q of quiet) { const d = Math.min(b.x - q[0], q[2] - b.x, b.y - q[1], q[3] - b.y); if (d > -16) { sT = Math.max(sT, Math.min(1, (d + 16) / 30)); if (sT === 1) break; } }
-    b.soft += (sT - b.soft) * Math.min(1, .12 * dt); b.eng += ((mode === "idle" ? 0 : 1) - b.eng) * Math.min(1, .05 * dt);
-    b.dim += (dimT - b.dim) * Math.min(1, .12 * dt); b.hot += (hotT - b.hot) * .1; b.flap += (b.fs + Math.min(Math.hypot(b.vx, b.vy), 6) * .03) * dt;
+    const want = wind + Math.sin(b.x * .0032 + time * .22 + b.k) * .5 + Math.cos(b.y * .0041 - time * .17) * .4;
+    let d = want - b.a; d = Math.atan2(Math.sin(d), Math.cos(d));
+    b.a += d * .012 * dt; b.bank = d;
+    b.x += Math.cos(b.a) * b.v * dt; b.y += Math.sin(b.a) * b.v * dt;
+    const m = b.r * 2.2; if (b.x > W + m) { b.x = -m; b.y = Math.random() * H; } else if (b.x < -m) b.x = W + m;
+    if (b.y > H + m) b.y = -m; else if (b.y < -m) b.y = H + m;
+    /* несколько взмахов, потом планирует */
+    b.g += .012 * dt; b.f += (Math.sin(b.g) > -.1 ? .2 : .02) * dt;
   }
-  scrollV *= .86;
 };
-const stroke = (c, arr) => {
-  c.beginPath();
-  for (const b of arr) {
-    const s = b.r * (1 + b.hot * .25), f = Math.sin(b.flap), tilt = Math.max(-.55, Math.min(.55, b.vy * .15 + (b.vx > 0 ? 1 : -1) * .1)), ct = Math.cos(tilt), st = Math.sin(tilt);
-    const X = (x, y) => b.x + x * ct - y * st, Y = (x, y) => b.y + x * st + y * ct, tip = -s * (.05 + .42 * f), cy = -s * (.55 + .25 * f), m = s * .06, h = s * .48;
-    c.moveTo(X(-s, tip), Y(-s, tip)); c.quadraticCurveTo(X(-h, cy), Y(-h, cy), X(0, m), Y(0, m)); c.quadraticCurveTo(X(h, cy), Y(h, cy), X(s, tip), Y(s, tip));
-  }
-  c.stroke();
-};
-const put = (map, c, a, b) => { if (a < .03) return; const k = c + "|" + Math.round(a * 20) / 20, l = map.get(k); if (l) l.push(b); else map.set(k, [b]); };
-const paint = (c, map, w) => { c.lineCap = c.lineJoin = "round"; c.lineWidth = w; map.forEach((arr, k) => { const [col, a] = k.split("|"); c.strokeStyle = col; c.globalAlpha = +a; stroke(c, arr); }); c.globalAlpha = 1; };
 const draw = () => {
-  ctx.clearRect(0, 0, W, H); const sharp = new Map(), soft = new Map();
-  for (const b of birds) {
-    const t = toneAt(b.y), c = b.hot > .5 ? ACC[t] : b.eng > .5 || TOUCH ? COL[t][b.ci] : CALM[t];
-    put(sharp, c, b.dim * (1 - b.soft * (TOUCH ? .6 : .96)), b); if (cvS) put(soft, c, b.dim * b.soft * .28, b);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
+  const cols = COL[tone] || COL.dark, al = ALPHA[tone] || .4;
+  for (let d = 2; d >= 0; d--) for (const b of birds) {
+    if (b.depth !== d) continue;
+    const fr = Math.round((.5 + .5 * Math.sin(b.f)) * (FRAMES - 1)), s = b.r / .38, sh = (3 - d) * 7, c = Math.cos(b.a) * dpr, q = Math.sin(b.a) * dpr;
+    ctx.globalAlpha = al * [1, .8, .6][d];
+    ctx.setTransform(c, q, -q, c, (b.x + lx * sh) * dpr, (b.y + ly * sh) * dpr);
+    ctx.drawImage(sheet(cols[b.ci], d), fr * SIZE, 0, SIZE, SIZE, -s / 2, -s / 2, s, s);
   }
-  paint(ctx, sharp, W < 700 ? 1.9 : 1.45);
-  if (cvS) { ctxS.clearRect(0, 0, W, H); paint(ctxS, soft, 4); }
-  for (let i = shocks.length - 1; i >= 0; i--) { const s = shocks[i]; s.r += (200 - s.r) * .09; s.a *= .93; if (s.a < .02) { shocks.splice(i, 1); continue; } ctx.strokeStyle = s.c; ctx.globalAlpha = s.a; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
 };
-let last = 0, raf = 0, fresh = 0, hold = 0;
 const loop = now => {
   raf = requestAnimationFrame(loop);
   if (TOUCH && now - last < 30) return; /* на телефоне 30 кадров в секунду: беречь батарею */
-  const dt = Math.min(2.2, (now - last) / 16.67); last = now;
-  if (DECK ? now > fresh : frame % 4 === 0) { rects(); fresh = now + 500; } frame++;
+  const dt = Math.min(2.4, (now - last) / 16.67); last = now;
   if (now < hold) return;
   step(dt); draw();
 };
 const run = () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
 document.addEventListener("visibilitychange", run);
 addEventListener("resize", resize);
-/* касание пальцем вспугивает птиц рядом */
-addEventListener("pointerdown", e => {
-  if (e.pointerType === "mouse") return;
-  for (const b of birds) { const dx = b.x - e.clientX, dy = b.y - e.clientY, d = Math.hypot(dx, dy) || 1; if (d < 240) { const f = (1 - d / 240) * 11; b.vx += dx / d * f; b.vy += dy / d * f; b.dim = 1; } }
-}, { passive: true });
-/* смена экрана: стая проносится через весь экран в сторону движения */
+/* при смене экрана стая на миг тает и появляется в цветах нового блока */
 addEventListener("scene", e => {
-  const { dir, tone: t } = e.detail; setTimeout(() => { tone = t; }, 260); target = null; if (!dir) return; fresh = 0;
-  /* на телефоне стая прячется на время перелистывания: вся мощность уходит на переход */
-  if (TOUCH) { hold = performance.now() + 700; fresh = hold; cv.classList.add("away"); setTimeout(() => cv.classList.remove("away"), 720); return; }
-  rush = performance.now() + 620;
-  for (const b of birds) { b.vy = -dir * (9 + Math.random() * 12); b.vx += (Math.random() - .5) * 9; if (Math.random() < .55) { b.x = Math.random() * W; b.y = dir > 0 ? H + Math.random() * H * .5 : -Math.random() * H * .5; } }
+  const next = name(e.detail.el); if (!e.detail.dir) { tone = next; return; }
+  cv.classList.add("away"); if (TOUCH) hold = performance.now() + 620;
+  setTimeout(() => { tone = next; cv.classList.remove("away"); }, TOUCH ? 640 : 380);
 });
-addEventListener("scroll", () => { const d = scrollY - lastY; lastY = scrollY; scrollV = Math.max(-40, Math.min(40, scrollV * .6 + d * .4)); }, { passive: true });
-if (!TOUCH) {
-  addEventListener("pointermove", e => { if (e.pointerType === "touch") return; pointer.x = e.clientX; pointer.y = e.clientY; pointer.active = true; pointer.last = performance.now(); }, { passive: true });
-  document.documentElement.addEventListener("mouseleave", () => { pointer.active = false; target = null; });
-  addEventListener("pointerdown", e => {
-    const t = toneAt(e.clientY); shocks.push({ x: e.clientX, y: e.clientY, r: 4, a: .85, c: ACC[t] });
-    for (const b of birds) { const dx = b.x - e.clientX, dy = b.y - e.clientY, d = Math.hypot(dx, dy); if (d < 300 && d > .1) { const f = (1 - d / 300) * 3.2; b.vx += dx / d * f; b.vy += dy / d * f; } }
-  }, { passive: true });
-  document.querySelectorAll(".btn,.hero h1 .one").forEach(el => { el.addEventListener("pointerenter", () => { target = el; }); el.addEventListener("pointerleave", () => { if (target === el) target = null; }); });
-}
+if (!TOUCH) addEventListener("pointermove", e => { px = e.clientX / W - .5; py = e.clientY / H - .5; }, { passive: true });
+if (!DECK) addEventListener("scroll", () => { for (const s of document.querySelectorAll(".scene")) { const r = s.getBoundingClientRect(); if (r.top < H / 2 && r.bottom > H / 2) tone = name(s); } }, { passive: true });
 resize(); run();
 })();
