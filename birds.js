@@ -54,7 +54,7 @@ const make = (s, i) => {
 };
 const resize = () => {
   const same = innerWidth === W && birds.length;
-  W = innerWidth; H = innerHeight; dpr = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 1.5, Math.sqrt(2.6e6 / (W * H)));
+  W = innerWidth; H = innerHeight; dpr = Math.min(TOUCH ? .8 : .7, Math.sqrt(8e5 / (W * H))); /* птицы размыты, поэтому холст маленький: видеокарте почти нечего рисовать */
   cv.width = W * dpr; cv.height = H * dpr;
   if (same) return;
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;

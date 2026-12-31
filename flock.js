@@ -1,152 +1,122 @@
 /* Слово рассыпается на стаю птиц, стая летит вместе и садится в следующее слово.
-   Все птицы считаются на видеокарте (WebGL): процессор телефона только запускает переход.
-   Нет WebGL или телефон слабый: motion.js показывает обычные ленты. */
+   Здесь считается, где стоят буквы (заранее, пока человек читает), сами птицы рисуются в flock-gl.js.
+   Нет WebGL или устройство не успевает: motion.js показывает обычные ленты. */
 (() => {
 "use strict";
 if (!document.documentElement.classList.contains("deck") || !document.body.animate) return;
-const phone = matchMedia("(max-width:759px)").matches, weak = (navigator.hardwareConcurrency || 8) <= 3 || (navigator.deviceMemory || 8) <= 2;
-const N = weak ? 1500 : phone ? 3000 : 5600, FR = 8, CELL = 64;
+const phone = matchMedia("(max-width:759px)").matches, N = phone ? 1300 : 2400;
 const RGB = { navy: [.075, .086, .173], blue: [.024, .208, 1], lime: [.851, 1, .043], white: [.969, .973, 1], orange: [.988, .4, .157] };
+const hex = { navy: "#13162c", blue: "#0635FF", lime: "#D9FF0B", white: "#F7F8FF", orange: "#FC6728" };
 /* цвета стаи в полёте: те, что видны на этом фоне */
 const FLY = { navy: ["lime", "orange", "blue"], blue: ["lime", "orange", "white"], lime: ["blue", "orange", "blue"], white: ["blue", "orange", "blue"], orange: ["lime", "blue", "navy"] };
+const px = () => Math.min(devicePixelRatio || 1, phone ? 1.5 : 1);
 
-const VS = `precision highp float;
-attribute vec2 a,b; attribute vec4 s;
-uniform vec2 R; uniform float t,px,dir,cut; uniform vec3 ra; uniform vec4 T; uniform vec3 ca,cb,f0,f1,f2;
-varying vec4 col; varying float an,fr;
-vec2 at(float t,float la,float lb,out float u,out float w){
-  u=clamp((t-la)/(lb-la),0.,1.); float e=u*u*u*(u*(6.*u-15.)+10.); w=pow(sin(3.14159*u),2.)*.88;
-  float q=s.x-.5,k=t-cut,h=q*4.4+k*3.6*dir;
-  vec2 c=vec2(R.x*.5+dir*q*R.x*.8+R.x*.13*sin(h*1.1),R.y*.47+R.y*.17*sin(h)+R.y*.05*sin(2.3*h+1.));
-  float th=R.y*(.026+.06*(.5+.5*sin(h*1.9+k*2.6)));
-  c+=vec2(s.y*.85,s.z)*th;
-  vec2 p=mix(mix(a,b,e),c,w);
-  return p+vec2(sin(t*7.+s.w*6.28),cos(t*6.+s.w*11.))*R.y*.006*w;
-}
-void main(){
-  /* волна: слово рассыпается с одного края, садится тоже по очереди */
-  float xa=dir>0.?a.x/R.x:1.-a.x/R.x,xb=dir>0.?b.x/R.x:1.-b.x/R.x;
-  float la=T.x+(T.y-T.x)*(.7*xa+.3*s.w),lb=T.z+(T.w-T.z)*(.7*xb+.3*fract(s.w*7.3)),u,w,u2,w2;
-  vec2 p=at(t,la,lb,u,w),v=at(t+.014,la,lb,u2,w2)-p;
-  float rest=mix(ra.x,ra.y,u),z=.75+1.5*fract(s.w*3.7),size=mix(rest,ra.z*z,min(1.,w*1.5));
-  float show=clamp((t-T.x+.10)/.14,0.,1.)*(1.-clamp((t-T.w-.16)/.22,0.,1.));
-  an=length(v)>.02?atan(-v.y,v.x):s.w*6.28;
-  fr=floor((.5+.5*sin(t*(13.+5.*s.w)+s.w*40.))*7.99);
-  float pick=fract(s.w*5.1); vec3 f=pick<.45?f0:pick<.78?f1:f2;
-  col=vec4(mix(mix(ca,cb,smoothstep(.3,.7,u)),f,smoothstep(.05,.45,w)),show);
-  gl_Position=vec4(p.x/R.x*2.-1.,1.-p.y/R.y*2.,0.,1.); gl_PointSize=show>0.?size*px:0.;
-}`;
-const FS = `precision mediump float; uniform sampler2D m; varying vec4 col; varying float an,fr;
-void main(){ vec2 q=gl_PointCoord-.5; q.y=-q.y; float c=cos(an),n=sin(an); q=vec2(q.x*c+q.y*n,-q.x*n+q.y*c); if(abs(q.x)>.48||abs(q.y)>.48) discard;
-  float k=texture2D(m,vec2((q.x+.5+fr)/8.,q.y+.5)).a*col.a; gl_FragColor=vec4(col.rgb*k,k); }`;
-
-let cv, gl, U, buf, dead = false, raf = 0;
-const swift = (c, w) => { /* тот же стриж, что на фоне (birds.js) */
-  const y = .34 + .66 * w, t = -.3 - .5 * (1 - w);
-  c.beginPath(); c.moveTo(.5, 0); c.quadraticCurveTo(.4, .1, .22, .11);
-  c.bezierCurveTo(.2, .42 * y, .02, .8 * y, t, y); c.bezierCurveTo(-.12 + t * .2, .66 * y, -.06, .34 * y, -.12, .12);
-  c.quadraticCurveTo(-.34, .09, -.74, .22); c.lineTo(-.5, 0); c.lineTo(-.74, -.22); c.quadraticCurveTo(-.34, -.09, -.12, -.12);
-  c.bezierCurveTo(-.06, -.34 * y, -.12 + t * .2, -.66 * y, t, -y); c.bezierCurveTo(.02, -.8 * y, .2, -.42 * y, .22, -.11);
-  c.quadraticCurveTo(.4, -.1, .5, 0); c.closePath(); c.fill();
+/* ---------- холст ---------- */
+const layer = document.createElement("div"), cv = document.createElement("canvas"); layer.className = "fx flk"; layer.setAttribute("aria-hidden", "true"); cv.className = "swarm"; layer.append(cv); document.body.append(layer);
+let send = null, state = "wait", slow = 0, hideT = 0;
+let known; const ready = new Promise(r => { known = r; });
+const fps = ms => { if (ms > 30) slow++; };
+const set = ok => { if (state !== "wait") return; state = ok ? "ok" : "no"; known(ok); };
+const here = () => { /* без отдельного потока */
+  const s = document.createElement("script"); s.src = "flock-gl.js"; s.onerror = () => set(false);
+  s.onload = () => { let F = null; try { F = window.FlockGL && FlockGL(cv, N, fps); if (F) F.warm(innerWidth, innerHeight, px()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m.w, m.h, m.px) : F.run(m); set(!!F); };
+  document.head.append(s);
 };
-const init = () => {
-  if (gl || dead) return !!gl;
-  cv = document.createElement("canvas"); cv.className = "swarm"; cv.setAttribute("aria-hidden", "true");
-  gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, powerPreference: "high-performance" });
-  if (!gl) { dead = true; return false; }
-  const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
-  const pr = gl.createProgram(); gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
-  ["a", "b", "s"].forEach((n, i) => gl.bindAttribLocation(pr, i, n)); gl.linkProgram(pr);
-  if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) { dead = true; gl = null; return false; }
-  gl.useProgram(pr); U = {}; ["R", "t", "px", "dir", "cut", "ra", "T", "ca", "cb", "f0", "f1", "f2"].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
-  const s = new Float32Array(N * 4), g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.5;
-  for (let i = 0; i < N; i++) { s[i * 4] = i / N; s[i * 4 + 1] = g(); s[i * 4 + 2] = g(); s[i * 4 + 3] = Math.random(); }
-  buf = { s: gl.createBuffer(), p: [gl.createBuffer(), gl.createBuffer(), gl.createBuffer()] };
-  gl.bindBuffer(gl.ARRAY_BUFFER, buf.s); gl.bufferData(gl.ARRAY_BUFFER, s, gl.STATIC_DRAW); gl.enableVertexAttribArray(2); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
-  const at = document.createElement("canvas"), c = at.getContext("2d"); at.width = CELL * FR; at.height = CELL; c.fillStyle = "#fff";
-  for (let i = 0; i < FR; i++) { c.save(); c.translate(CELL * (i + .5), CELL / 2); c.scale(CELL * .42, CELL * .42); swift(c, i / (FR - 1)); c.restore(); }
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, at);
-  gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.clearColor(0, 0, 0, 0);
-  cv.addEventListener("webglcontextlost", () => { dead = true; gl = null; });
-  return true;
+const start = () => {
+  let w = null, asked = false; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("flock-gl.js"); } catch (e) {}
+  if (!w) return here();
+  const bad = () => { if (asked || state !== "wait") { set(false); return; } asked = true; w.terminate(); here(); };
+  const t = setTimeout(() => { if (!asked) bad(); }, 1500);
+  w.onerror = bad;
+  w.onmessage = e => {
+    const m = e.data; if (m.ms !== undefined) return fps(m.ms); if (m.ready !== undefined) return set(m.ready);
+    if (asked) return; if (!m.can) return bad(); clearTimeout(t); asked = true;
+    const o = cv.transferControlToOffscreen(); send = x => w.postMessage(x); w.postMessage({ cv: o, N, w: innerWidth, h: innerHeight, px: px() }, [o]);
+  };
+  w.postMessage({ ask: 1 });
 };
+start();
 
 /* ---------- где стоят буквы ---------- */
-const place = (el, s) => { let x = 0, y = -s.scrollTop, e = el; while (e && e !== s) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
-/* список надписей: { t, x, base, size, w } */
+const place = (el, s) => { let x = 0, y = 0, e = el; while (e && e !== s) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
+/* список надписей: { t, x, y, w, h, size, ink } */
 const textOf = (el, s) => {
   const out = [];
   const walk = e => {
     if (e.children.length) return [...e.children].forEach(walk);
     if (!e.textContent.trim()) return;
     const c = getComputedStyle(e), r = place(e, s); let t = e.textContent; if (c.textTransform === "uppercase") t = t.toUpperCase();
-    out.push({ t, x: r.x, y: r.y, w: r.w, h: r.h, size: parseFloat(c.fontSize) });
+    out.push({ t, x: r.x, y: r.y, w: r.w, h: r.h, size: parseFloat(c.fontSize), ink: c.color });
   };
   walk(el); return out;
 };
-const font = px => `700 ${px}px "Benzin"`;
-const lines = words => {
+const font = v => `700 ${v}px "Benzin"`;
+const lines = (words, ink) => {
   const W = innerWidth, H = innerHeight, pad = phone ? 20 : W * .07, c = document.createElement("canvas").getContext("2d"); c.font = font(100);
   const up = words.map(w => w.toUpperCase()), wide = Math.max(...up.map(w => c.measureText(w).width)) / 100, size = Math.min((W - pad * 2) / wide, H * .62 / up.length / 1.06, 190), top = (H - size * 1.06 * up.length) / 2;
-  return up.map((t, i) => { const w = c.measureText(t).width / 100 * size; return { t, x: (W - w) / 2, y: top + i * size * 1.06, w, h: size * 1.06, size }; });
+  return up.map((t, i) => { const w = c.measureText(t).width / 100 * size; return { t, x: (W - w) / 2, y: top + i * size * 1.06, w, h: size * 1.06, size, ink }; });
 };
 const paint = (c, list, k) => list.forEach(q => {
-  c.font = font(q.size * k); const m = c.measureText(q.t), a = m.fontBoundingBoxAscent || q.size * k * .9, d = m.fontBoundingBoxDescent || q.size * k * .2;
+  c.font = font(q.size * k); c.fillStyle = q.ink; const m = c.measureText(q.t), a = m.fontBoundingBoxAscent || q.size * k * .9, d = m.fontBoundingBoxDescent || q.size * k * .2;
   c.save(); c.translate(q.x * k, (q.y + q.h / 2) * k + (a - d) / 2); c.scale(q.w * k / (m.width || 1), 1); c.fillText(q.t, 0, 0); c.restore();
 });
-/* точки посадки внутри букв, по порядку слева направо, чтобы соседи летели вместе */
+/* точки посадки внутри букв, слева направо, чтобы соседи летели вместе. У каждой точки цвет своей буквы */
 const points = list => {
-  const W = innerWidth, H = innerHeight, k = Math.min(1, 620 / Math.max(W, H)), m = document.createElement("canvas"); m.width = Math.ceil(W * k); m.height = Math.ceil(H * k);
-  const c = m.getContext("2d", { willReadFrequently: true }); paint(c, list, k);
-  const d = c.getImageData(0, 0, m.width, m.height).data, on = []; for (let i = 3, n = 0; i < d.length; i += 4, n++) if (d[i] > 120) on.push(n);
+  if (!list.length) return null;
+  const x0 = Math.min(...list.map(q => q.x)), y0 = Math.min(...list.map(q => q.y)), x1 = Math.max(...list.map(q => q.x + q.w)), y1 = Math.max(...list.map(q => q.y + q.h)), k = Math.min(1, 420 / Math.max(x1 - x0, y1 - y0));
+  const m = document.createElement("canvas"); m.width = Math.ceil((x1 - x0) * k) + 2; m.height = Math.ceil((y1 - y0) * k) + 2;
+  const c = m.getContext("2d", { willReadFrequently: true }); paint(c, list.map(q => Object.assign({}, q, { x: q.x - x0, y: q.y - y0 })), k);
+  /* столбцами: точки сразу выходят по порядку слева направо */
+  const d = c.getImageData(0, 0, m.width, m.height).data, on = []; for (let x = 0; x < m.width; x++) for (let y = 0; y < m.height; y++) if (d[(y * m.width + x) * 4 + 3] > 120) on.push(y * m.width + x);
   if (on.length < 60) return null;
-  const step = on.length / N, o = []; for (let i = 0; i < N; i++) { const n = on[Math.min(on.length - 1, (i + Math.random()) * step | 0)]; o.push([(n % m.width + Math.random()) / k, ((n / m.width | 0) + Math.random()) / k]); }
-  o.sort((p, q) => p[0] - q[0]); for (let i = 0; i < N; i++) { const j = Math.min(N - 1, Math.max(0, i + (Math.random() - .5) * N * .08 | 0)), z = o[i]; o[i] = o[j]; o[j] = z; }
-  const f = new Float32Array(N * 2); o.forEach((p, i) => { f[i * 2] = p[0]; f[i * 2 + 1] = p[1]; });
-  return { f, size: Math.sqrt(on.length / k / k / N) * 2.9 };
+  const step = on.length / N, ix = new Uint16Array(N); for (let i = 0; i < N; i++) ix[i] = i; for (let i = 0; i < N; i++) { const j = Math.min(N - 1, Math.max(0, i + (Math.random() - .5) * N * .08 | 0)), z = ix[i]; ix[i] = ix[j]; ix[j] = z; }
+  const f = new Float32Array(N * 2), col = new Uint8Array(N * 4);
+  for (let i = 0; i < N; i++) { const n = on[Math.min(on.length - 1, (i + Math.random()) * step | 0)], j = ix[i]; f[j * 2] = (n % m.width + Math.random()) / k + x0; f[j * 2 + 1] = ((n / m.width | 0) + Math.random()) / k + y0; col[j * 4] = d[n * 4]; col[j * 4 + 1] = d[n * 4 + 1]; col[j * 4 + 2] = d[n * 4 + 2]; col[j * 4 + 3] = 255; }
+  return { f, c: col, size: Math.sqrt(on.length / k / k / N) * 2.7 };
 };
+/* готовое складываем, чтобы в момент перехода ничего не считать */
+let store = new Map(), num = 0; const id = new WeakMap(), tag = s => id.get(s) || (id.set(s, ++num), num);
+const head = s => s.querySelector(".giant") || s.querySelector("h2");
+const heading = s => { const k = "h" + tag(s); if (!store.has(k)) store.set(k, points(textOf(head(s), s))); return store.get(k); };
+const phraseOf = (words, tone) => {
+  const k = "w" + words.join(); if (store.has(k)) return store.get(k);
+  const list = lines(words, hex[tone === "lime" || tone === "white" ? "blue" : "lime"]), q = Math.min(devicePixelRatio || 1, 2), s = document.createElement("canvas"), x0 = Math.min(...list.map(z => z.x)) - 4, y0 = list[0].y - 4, w = Math.max(...list.map(z => z.x + z.w)) - x0 + 4, h = list[0].h * list.length + 12;
+  s.className = "sharp"; s.width = w * q; s.height = h * q; Object.assign(s.style, { left: x0 + "px", top: y0 + "px", width: w + "px", height: h + "px" }); paint(s.getContext("2d"), list.map(z => Object.assign({}, z, { x: z.x - x0, y: z.y - y0 })), q);
+  const r = { p: points(list), s }; store.set(k, r); return r;
+};
+const fresh = () => { store = new Map(); if (send && state === "ok") { send({ warm: 1, w: innerWidth, h: innerHeight, px: px() }); } };
+let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(fresh, 400); }); addEventListener("mm-text", () => { store = new Map(); });
 
-const stop = () => { cancelAnimationFrame(raf); raf = 0; if (cv) cv.remove(); };
-const hex = { navy: "#13162c", blue: "#0635FF", lime: "#D9FF0B", white: "#F7F8FF", orange: "#FC6728" };
-/* o: from, to (экраны), a, c (заголовки или null), words (строки или null), dir, tone (фон слов), box (куда вставить). Возвращает, через сколько мс открыт новый экран */
+const wipe = () => { [...layer.children].forEach(x => { if (x !== cv) x.remove(); }); cv.style.visibility = "hidden"; };
+const stop = () => { clearTimeout(hideT); if (send) send({ stop: 1 }); wipe(); };
+const shift = (p, y) => { if (!y) return p; const f = p.f.slice(); for (let i = 1; i < f.length; i += 2) f[i] -= y; return { f, c: p.c, size: p.size }; };
+const fire = m => {
+  cv.style.visibility = "visible"; send(Object.assign({ w: innerWidth, h: innerHeight, px: px(), big: phone ? 13 : 17, t0: performance.timeOrigin + performance.now() + 30 }, m));
+  clearTimeout(hideT); hideT = setTimeout(wipe, m.end * 1000 + 120);
+};
+const can = () => state === "ok" && slow < 2;
+/* from, to: экраны, words: строки или null, dir, tone: фон слов. Возвращает, через сколько мс открыт новый экран */
 const go = o => {
-  if (!init()) return 0;
-  const near = (el, s) => { const l = el ? textOf(el, s) : []; return l.length ? points(l) : null; };
-  const phrase = o.words ? lines(o.words) : null, A = near(o.a, o.from), B = phrase ? points(phrase) : null, C = near(o.c, o.to);
-  if (!A || !C || (phrase && !B)) return 0;
-  const seq = B ? [A, B, C] : [A, C], bg = B ? o.tone : o.to.dataset.bg, W = innerWidth, H = innerHeight, dpr = Math.min(devicePixelRatio || 1, phone ? 2 : 1.5);
-  const ink = el => { const m = getComputedStyle([...el.querySelectorAll("*")].reverse().find(x => !x.children.length && x.textContent.trim()) || el).color.match(/[\d.]+/g).map(Number); return m.slice(0, 3).map(x => x / 255); };
-  const word = bg === "lime" || bg === "white" ? "blue" : "lime";
+  if (!can()) return 0;
+  const A0 = heading(o.from), C0 = heading(o.to), W = o.words ? phraseOf(o.words, o.tone) : null; if (!A0 || !C0 || (W && !W.p)) return 0;
+  const A = shift(A0, o.from.scrollTop), C = shift(C0, o.dir < 0 ? Math.max(0, o.to.scrollHeight - o.to.clientHeight) : 0), bg = W ? o.tone : o.to.dataset.bg;
   /* времена в секундах: [вылет с, вылет до, посадка с, посадка до] */
-  const legs = B ? [{ T: [.04, .36, .66, 1.02], c: [ink(o.a), RGB[word]] }, { T: [1.72, 1.98, 2.24, 2.56], c: [RGB[word], ink(o.c)] }] : [{ T: [.04, .4, 1, 1.42], c: [ink(o.a), ink(o.c)] }];
-  const open = B ? 2.1 : .92, land = B ? 2.5 : 1.34, end = legs[legs.length - 1].T[3] + .4;
-  stop(); cv.width = W * dpr; cv.height = H * dpr; gl.viewport(0, 0, cv.width, cv.height); gl.clear(gl.COLOR_BUFFER_BIT);
-  seq.forEach((p, i) => { gl.bindBuffer(gl.ARRAY_BUFFER, buf.p[i]); gl.bufferData(gl.ARRAY_BUFFER, p.f, gl.DYNAMIC_DRAW); });
-  const mk = (cls, css) => { const d = document.createElement(cls === "sharp" ? "canvas" : "div"); d.className = cls; Object.assign(d.style, css || {}); o.box.append(d); return d; };
-  const wall = mk("wall", { background: hex[bg] });
-  wall.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 60, fill: "both", easing: "ease-out" });
-  wall.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 340, delay: open * 1000 - 80, fill: "forwards", easing: "ease-in-out" });
-  o.c.animate([{ opacity: 0 }, { opacity: 0 }], { duration: land * 1000 }).onfinish = () => o.c.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260 });
-  if (B) { /* когда стая села, слово становится чётким, чтобы его легко было прочитать */
-    const s = mk("sharp"), q = Math.min(devicePixelRatio || 1, 2), x = s.getContext("2d"); s.width = W * q; s.height = H * q; x.fillStyle = hex[word]; paint(x, phrase, q);
-    s.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: 930, fill: "both" }); s.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 1700, fill: "forwards" });
-  }
-  o.box.append(cv);
-  gl.uniform2f(U.R, W, H); gl.uniform1f(U.px, dpr); gl.uniform1f(U.dir, o.dir); FLY[bg].forEach((c, i) => gl.uniform3fv(U["f" + i], RGB[c]));
-  let now = -1; const leg = i => {
-    now = i; const L = legs[i]; [buf.p[i], buf.p[i + 1]].forEach((b, k) => { gl.bindBuffer(gl.ARRAY_BUFFER, b); gl.enableVertexAttribArray(k); gl.vertexAttribPointer(k, 2, gl.FLOAT, false, 0, 0); });
-    gl.uniform4fv(U.T, L.T); gl.uniform1f(U.cut, (L.T[1] + L.T[2]) / 2); gl.uniform3f(U.ra, seq[i].size, seq[i + 1].size, phone ? 13 : 19); gl.uniform3fv(U.ca, L.c[0]); gl.uniform3fv(U.cb, L.c[1]);
-  };
-  const t0 = performance.now(), frame = n => {
-    const t = (n - t0) / 1000; if (!gl || t > end) return stop();
-    raf = requestAnimationFrame(frame); const i = legs.length > 1 && t > 1.56 ? 1 : 0; if (i !== now) leg(i);
-    gl.clear(gl.COLOR_BUFFER_BIT); gl.uniform1f(U.t, Math.max(0, t)); gl.drawArrays(gl.POINTS, 0, N);
-  };
-  raf = requestAnimationFrame(frame);
+  const legs = W ? [{ T: [.04, .34, .62, .98] }, { T: [1.7, 1.96, 2.2, 2.5] }] : [{ T: [.04, .38, .92, 1.32] }];
+  const open = W ? 2.06 : .86, land = W ? 2.44 : 1.26, end = legs[legs.length - 1].T[3] + .4, c = head(o.to);
+  const wall = document.createElement("div"); wall.className = "wall"; wall.style.background = hex[bg]; layer.insertBefore(wall, cv);
+  wall.animate([{ opacity: 0, easing: "ease-out" }, { opacity: 1, offset: .2 }, { opacity: 1, offset: 1 - .3 / (open + .22), easing: "ease-in-out" }, { opacity: 0 }], { duration: (open + .22) * 1000, fill: "both" });
+  c.animate([{ opacity: 0 }, { opacity: 0, offset: .82 }, { opacity: 1 }], { duration: land * 1000 / .82 });
+  if (W) { layer.insertBefore(W.s, cv); W.s.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1, offset: .56 }, { opacity: 1, offset: .84 }, { opacity: 0 }], { duration: 2000, fill: "both" }); }
+  fire({ dir: o.dir, fly: FLY[bg].map(x => RGB[x]), pts: W ? [A, W.p, C] : [A, C], legs, mid: 1.52, end });
   return { open: open * 1000, end: end * 1000 };
 };
-window.MMFlock = { go, stop };
-/* подготовить заранее, пока человек читает первый экран */
-const idle = window.requestIdleCallback || (f => setTimeout(f, 1200)); addEventListener("load", () => setTimeout(() => idle(init), 900));
+/* первое открытие сайта: стая слетается со всех сторон и собирается в слово. Возвращает секунду, когда слово готово */
+const gather = (s, from) => {
+  if (!can()) return 0; const B = heading(s); if (!B) return 0;
+  const W = innerWidth, H = innerHeight, f = new Float32Array(N * 2), fly = FLY[s.dataset.bg].map(x => RGB[x]);
+  for (let i = 0; i < N; i++) { const a = Math.random() * 6.283, r = 1 + Math.random() * .5; f[i * 2] = W * (.5 + Math.cos(a) * .72 * r); f[i * 2 + 1] = H * (.45 + Math.sin(a) * .8 * r); }
+  fire({ dir: 1, fly, pts: [{ f, c: B.c, size: B.size * .7 }, B], legs: [{ T: [from, from + .3, from + .75, from + 1.2], hub: .62 }], mid: 9, end: from + 1.6 });
+  return from + 1.2;
+};
+window.MMFlock = { go, stop, gather, ready, can, prep: (s, words, tone) => { if (can()) { heading(s); if (words) phraseOf(words, tone); } } };
 })();

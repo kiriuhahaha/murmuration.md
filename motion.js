@@ -27,10 +27,11 @@ const WORDS = {
 };
 const key = s => WORDS[s.id] ? s.id : s.matches(".trend") ? "trend" : "";
 /* здесь слово рассыпается в стаю птиц и собирается в следующее (flock.js) */
+const birds = s => s.matches(".hero + .scene:not(.p2 *)") || s.id === "join" || s.id === "contact";
 const swarm = (from, to, dir) => {
-  const s = dir > 0 ? to : from; if (lite || !window.MMFlock || !(s.matches(".hero + .scene:not(.p2 *)") || s.id === "join" || s.id === "contact")) return 0;
-  const head = x => $(".giant", x) || $("h2", x), w = key(s), r = MMFlock.go({ from, to, a: head(from), c: head(to), words: w ? WORDS[w][ro() ? 1 : 0] : null, dir, tone: s.dataset.bg, box: front });
-  if (r) { front.style.zIndex = 10; root.style.setProperty("--sw", r.open / 1000 + "s"); later(() => { front.replaceChildren(); front.style.zIndex = ""; }, r.end + 80); }
+  const s = dir > 0 ? to : from; if (lite || !window.MMFlock || !birds(s)) return 0;
+  const w = key(s), r = MMFlock.go({ from, to, words: w ? WORDS[w][ro() ? 1 : 0] : null, dir, tone: s.dataset.bg });
+  if (r) root.style.setProperty("--sw", r.open / 1000 + "s");
   return r ? r.open : 0;
 };
 const kind = (from, to, dir) => {
@@ -80,7 +81,7 @@ const fly = (s, wait) => {
   const x0 = -p[1] * innerWidth * (phone ? .9 : .75), y0 = innerHeight * .45;
   for (let i = 0; i < n; i++) {
     const last = i === n - 1, d = add(back, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px", borderRadius: cs.borderRadius, background: tint[i % tint.length] }, "card");
-    if (i % 2 === 0 || last) { const m = new Image(); m.src = img.currentSrc || img.src; m.alt = ""; m.style.objectFit = cs.objectFit; m.style.objectPosition = cs.objectPosition; d.append(m); }
+    if (last) { const m = new Image(); m.src = img.currentSrc || img.src; m.alt = ""; m.style.objectFit = cs.objectFit; m.style.objectPosition = cs.objectPosition; d.append(m); }
     d.animate([{ transform: `translate3d(${x0}px,${y0}px,0) rotate(${p[1] * -26}deg) scale(.35)`, opacity: 1 }, { transform: `translate3d(${x0 * .32}px,${-r.h * .1}px,0) rotate(${p[1] * 8}deg) scale(.8)`, opacity: 1, offset: .42 }, { transform: "none", opacity: 1 }],
       { duration: dur, delay: wait + i * gap, easing: "cubic-bezier(.3,.1,.15,1)", fill: "both" });
   }
@@ -150,7 +151,14 @@ if (hover && !P2) $$(".btn").forEach(b => {
 });
 
 /* ---------- включение ---------- */
-let wait = 0, seen = 0, flown = false;
+let wait = 0, seen = 0, flown = false, soon = 0;
+/* пока человек читает, готовим соседние экраны: фото раскодированы, буквы для птиц посчитаны */
+const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
+const ahead = s => [s.nextElementSibling, s.previousElementSibling].forEach(x => {
+  if (!x || !x.matches(".scene")) return;
+  idle(() => $$("img", x).forEach(i => { if (i.offsetParent === null) return; i.loading = "eager"; if (i.decode) i.decode().catch(() => {}); }));
+  const deep = x === s.nextElementSibling ? x : s; if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
+});
 addEventListener("scene-go", e => {
   const { from, to, dir } = e.detail;
   timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s");
@@ -160,10 +168,42 @@ addEventListener("scene-go", e => {
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
-  if (next) $$("img[loading=lazy]", next).forEach(i => { i.loading = "eager"; });
+  dispatchEvent(new CustomEvent("mm-calm", { detail: wait + 700 }));
+  clearTimeout(soon); soon = setTimeout(() => ahead(s), wait + 1500);
   if (P2) return;
   fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });
-if (here === hero && !P2) land(0);
-const first = here && here.nextElementSibling; if (first) $$("img[loading=lazy]", first).forEach(i => { i.loading = "eager"; });
+
+/* ---------- первое открытие ---------- */
+/* одна птица ведёт за собой «Спорт проще, когда ты», к ней со всех сторон слетается стая и собирается в «не один», потом появляется остальное */
+const SWIFT = "M50 0C46 8 34 11 22 11 20 42 2 80-30 100-18 66-6 34-12 12-34 9-60 14-74 22L-50 0-74-22C-60-14-34-9-12-12-6-34-18-66-30-100 2-80 20-42 22-11 34-11 46-8 50 0Z";
+const intro = async () => {
+  const line = $(".k", hero), word = $(".giant", hero), man = $(".cut", hero), info = $(".foot-t", hero), rib = $(".ribbon", hero), top = $(".top"), dots = $(".dots"), all = [];
+  let over = false; const keys = ["wheel", "touchstart", "pointerdown", "keydown"];
+  const skip = () => { if (over) return; over = true; keys.forEach(k => removeEventListener(k, skip)); root.classList.remove("intro"); all.forEach(a => { try { a.finish(); } catch (e) {} }); if (window.MMFlock) MMFlock.stop(); };
+  keys.forEach(k => addEventListener(k, skip, { passive: true })); addEventListener("scene-go", skip, { once: true });
+  const pic = $("img", man), nap = ms => new Promise(r => setTimeout(r, ms));
+  await Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, window.MMFlock ? MMFlock.ready : 0, pic.decode ? pic.decode().catch(() => {}) : 0]), nap(2200)]);
+  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (over) return;
+  const play = (el, k, o) => { if (el) all.push(el.animate(k, Object.assign({ easing: OUT, fill: "backwards" }, o))); };
+  if (!line.firstElementChild) line.innerHTML = line.textContent.split(/( )/).map(t => t === " " ? " " : `<span class="wd">${t}</span>`).join("");
+  const ready = window.MMFlock ? MMFlock.gather(hero, .5) : 0, T = (ready || .95) * 1000, r = line.getBoundingClientRect(), wd = $$(".wd", line);
+  wd.forEach((x, i) => play(x, [{ transform: "translate3d(-.5em,.9em,0) rotate(6deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 560, delay: 170 + i * 620 / wd.length }));
+  const far = Math.min(innerWidth * .9, $$(".wd", line).pop().getBoundingClientRect().right), s = phone ? 46 : 78, b = add(front, { left: 0, top: r.top + r.height / 2 - s / 2 + "px", width: s + "px", height: s + "px" }, "lone");
+  b.innerHTML = `<svg viewBox="-104 -104 208 208"><path d="${SWIFT}"/></svg>`;
+  const g = word.getBoundingClientRect(), dy = g.top + g.height * .5 - r.top;
+  play(b, [{ transform: `translate3d(${-s * 1.5}px,${-s * .5}px,0) rotate(8deg)`, easing: "cubic-bezier(.3,.1,.6,1)" }, { transform: `translate3d(${far + s * .2}px,${-s * .1}px,0) rotate(-6deg)`, offset: .62, easing: "cubic-bezier(.4,0,.8,.6)" }, { transform: `translate3d(${Math.min(innerWidth - s, far + s)}px,${dy * .45}px,0) rotate(80deg) scale(.8)`, offset: .8, easing: "linear" }, { transform: `translate3d(${g.left + g.width * .6}px,${dy}px,0) rotate(170deg) scale(.2)` }], { duration: 1350, delay: 60, easing: "linear", fill: "both" });
+  play(b.firstChild, [{ transform: "scaleY(1)" }, { transform: "scaleY(.42)" }, { transform: "scaleY(1)" }], { duration: 210, iterations: 7, easing: "ease-in-out" });
+  all[all.length - 2].onfinish = () => b.remove();
+  if (ready) play(word, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: T - 60, easing: "linear" }); else land(500);
+  play(man, [{ transform: "translate3d(0,34%,0)", opacity: 0 }, { opacity: 1, offset: .45 }, { transform: "none", opacity: 1 }], { duration: 900, delay: T + 60 });
+  play(info, [{ transform: "translate3d(0,30px,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 650, delay: T + 240 });
+  play(rib, [{ transform: "translate3d(0,100%,0)" }, { transform: "none" }], { duration: 700, delay: T + 330 });
+  [top, dots, $(".stick"), ...$$(".sky")].forEach(x => play(x, [{ opacity: 0, offset: 0 }], { duration: 450, delay: T + 380 }));
+  root.classList.remove("intro");
+  dispatchEvent(new CustomEvent("mm-calm", { detail: T + 900 }));
+  setTimeout(() => { keys.forEach(k => removeEventListener(k, skip)); over = true; }, T + 1200);
+};
+if (here === hero && !P2 && root.classList.contains("intro")) intro(); else { root.classList.remove("intro"); if (here === hero && !P2) land(0); }
+if (here) setTimeout(() => ahead(here), 3200);
 })();
