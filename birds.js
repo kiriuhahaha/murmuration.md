@@ -29,18 +29,20 @@ const resize = () => {
   if (cvS) { cvS.width = Math.round(W * .3); cvS.height = Math.round(H * .3); ctxS.setTransform(.3, 0, 0, .3, 0, 0); }
   if (same) return; /* на телефоне прячется адресная строка: стаю не трогаем */
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
-  const want = Math.round((TOUCH ? 90 : Math.min(560, Math.max(180, W * H / 2300))) * (weak ? .6 : 1));
+  const want = Math.round((TOUCH ? 56 : Math.min(560, Math.max(180, W * H / 2300))) * (weak ? .6 : 1));
   while (birds.length < want) birds.push(makeBird());
   birds.length = want; birds.forEach((b, i) => { b.u = (i + .5) / want; });
 };
 const toneEls = [...document.querySelectorAll("section,.ribbon")].map(el => [el, el.matches(".on-blue") ? "blue" : el.matches(".on-orange") ? "orange" : el.matches(".on-white,.on-lime,.ribbon") ? "light" : "dark"]);
-const quietEls = [...document.querySelectorAll("h1,h2,h3,section p,summary,.top>*,.ribbon,.cards,.foot,.sale li")];
+const quietEls = [...document.querySelectorAll("h2,h3,.scene p,summary,.top>*,.foot-t,.fan,.foot,.f,.chips,.pick button,.tales")];
 const rects = () => {
   tones = []; quiet = [];
   for (const [el, tone] of toneEls) { const r = el.getBoundingClientRect(); if (r.bottom > 0 && r.top < H) tones.push([r.top, r.bottom, tone]); }
-  for (const el of quietEls) { const r = el.getBoundingClientRect(); if (r.bottom > -40 && r.top < H + 40 && r.width) quiet.push([r.left - 14, r.top - 14, r.right + 14, r.bottom + 14]); }
+  for (const el of quietEls) { if (DECK && el.closest(".scene:not(.on)")) continue; const r = el.getBoundingClientRect(); if (r.bottom > -40 && r.top < H + 40 && r.width) quiet.push([r.left - 14, r.top - 14, r.right + 14, r.bottom + 14]); }
 };
-const toneAt = y => { let t = "dark"; for (const q of tones) if (y > q[0] && y < q[1]) t = q[2]; return t; };
+const DECK = document.documentElement.classList.contains("deck");
+let tone = DECK && document.querySelector(".scene.on").dataset.tone || "dark", rush = 0;
+const toneAt = y => { if (DECK) return tone; let t = "dark"; for (const q of tones) if (y > q[0] && y < q[1]) t = q[2]; return t; };
 /* мягкий контур вокруг кнопки */
 const capsule = (r, u, pad) => {
   const cx = r.left + r.width / 2, cy = r.top + r.height / 2, h = r.height, e = Math.max(0, r.width / 2 - h * .25), rx = h * .5 + pad * 1.15, ry = h * .5 + pad * .8;
@@ -67,10 +69,11 @@ const step = dt => {
   time += dt * 16.67;
   if (pointer.active && performance.now() - pointer.last > 2600) pointer.active = false;
   let tr = target && target.getBoundingClientRect(); if (tr && (tr.bottom < -50 || tr.top > H + 50)) tr = null;
-  const mode = tr ? "target" : pointer.active ? "follow" : "idle", sv = scrollV, R = roam(time);
+  const mode = performance.now() < rush ? "rush" : tr ? "target" : pointer.active ? "follow" : "idle", sv = scrollV, R = roam(time);
   if (mode === "idle") { grid.clear(); for (const b of birds) { const k = (b.x / CELL | 0) * 1000 + (b.y / CELL | 0); const a = grid.get(k); if (a) a.push(b); else grid.set(k, [b]); } }
   for (const b of birds) {
     let hotT = 0, dimT = 1;
+    if (mode === "rush") { b.x += b.vx * dt; b.y += b.vy * dt; b.vx *= .985; b.vy *= .985; b.dim += (1 - b.dim) * .3; b.eng = 1; b.soft *= .8; b.flap += .5 * dt; continue; }
     if (mode === "target") {
       const [gx, gy] = capsule(tr, b.u + time * .00003, 10 + b.layer * 14 + Math.sin(time * .0018 + b.u * 40) * 1.5);
       if (glide(b, gx, gy, .012, 10, dt) < 60) hotT = 1;
@@ -134,6 +137,17 @@ const loop = now => {
 const run = () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
 document.addEventListener("visibilitychange", run);
 addEventListener("resize", resize);
+/* касание пальцем вспугивает птиц рядом */
+addEventListener("pointerdown", e => {
+  if (e.pointerType === "mouse") return;
+  for (const b of birds) { const dx = b.x - e.clientX, dy = b.y - e.clientY, d = Math.hypot(dx, dy) || 1; if (d < 240) { const f = (1 - d / 240) * 11; b.vx += dx / d * f; b.vy += dy / d * f; b.dim = 1; } }
+}, { passive: true });
+/* смена экрана: стая проносится через весь экран в сторону движения */
+addEventListener("scene", e => {
+  const { dir, tone: t } = e.detail; setTimeout(() => { tone = t; }, 260); target = null; if (!dir) return;
+  rush = performance.now() + 620;
+  for (const b of birds) { b.vy = -dir * (9 + Math.random() * 12); b.vx += (Math.random() - .5) * 9; if (Math.random() < .55) { b.x = Math.random() * W; b.y = dir > 0 ? H + Math.random() * H * .5 : -Math.random() * H * .5; } }
+});
 addEventListener("scroll", () => { const d = scrollY - lastY; lastY = scrollY; scrollV = Math.max(-40, Math.min(40, scrollV * .6 + d * .4)); }, { passive: true });
 if (!TOUCH) {
   addEventListener("pointermove", e => { if (e.pointerType === "touch") return; pointer.x = e.clientX; pointer.y = e.clientY; pointer.active = true; pointer.last = performance.now(); }, { passive: true });
