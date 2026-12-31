@@ -155,12 +155,10 @@ html:not(.deck) .pick button,html:not(.deck) .pick p{opacity:1;grid-template-row
 .shot video{position:absolute;top:0;left:0;object-fit:contain;background:var(--navy)}
 .play{position:absolute;left:14px;bottom:14px;display:flex;align-items:center;gap:10px;height:48px;padding:0 20px 0 16px;border-radius:99px;background:var(--lime);color:var(--navy);font-weight:600}
 .play::before{content:"";border:solid transparent;border-width:8px 0 8px 13px;border-left-color:var(--navy)}
-.deck .fan{--w:min(54vw,34vh);--r:calc(var(--w)*1.3);display:block;position:relative;width:var(--w);height:calc(var(--w)*1.34);margin:20px auto 54px;touch-action:pan-y;transform-style:preserve-3d;transform:perspective(1300px) translate3d(0,0,calc(var(--r)*-1)) rotateX(-9deg) rotateY(calc(var(--a,0)*-45deg));transition:transform .9s var(--ease);will-change:transform}
+.deck .fan{--w:min(54vw,34vh);--r:calc(var(--w)*1.3);display:block;position:relative;width:var(--w);height:calc(var(--w)*1.34);margin:20px auto 54px;touch-action:pan-y;transform-style:preserve-3d;will-change:transform;user-select:none;-webkit-user-select:none}
 .deck .fan li{position:absolute;top:0;left:0;width:100%;max-width:none;transform:rotateY(calc(var(--i)*45deg)) translate3d(0,0,var(--r));transition:opacity .5s;cursor:pointer}
 .deck .fan .shot{border-radius:16px}
-.deck .fan-s:not(.on) .fan{transform:perspective(1300px) translate3d(0,40vh,-1600px) rotateX(-24deg) rotateY(calc(var(--a,0)*-45deg + 230deg));transition-duration:.6s}
-.deck .fan-s.on .fan{transition-duration:var(--spin,.9s)}
-.deck .fan-s.on .fan.drag{transition-duration:.08s}
+.deck .fan.drag,.deck .fan.drag li{cursor:grabbing}
 .deck .fan-s:not(.on) .fan li{opacity:0}
 .deck .fan .play{opacity:0;visibility:hidden;transition:opacity .3s}
 .deck .fan .front .play{opacity:1;visibility:visible}

@@ -256,49 +256,75 @@ if (fan && deck) {
   own.forEach(x => { const y = x.cloneNode(true); y.setAttribute("aria-hidden", "true"); fan.append(y); });
   dispatchEvent(new Event("mm-feed"));
   const li = [...fan.children];
-  let a = 0, x0 = null, moved = 0; /* сама не крутится: листает только человек */
+  /* сама не крутится, крутит только человек: кольцо идёт за пальцем, докатывается по инерции и мягко встаёт на карточку */
+  const count = li.length, mod = n => (n % count + count) % count;
   li.forEach((x, n) => x.style.setProperty("--i", n));
-  const front = () => (a % li.length + li.length) % li.length;
-  const label = () => { cap.innerHTML = $(".cap", own[front() % own.length]).innerHTML; };
-  const paint = () => {
-    const f = front();
-    fan.style.setProperty("--a", a);
-    li.forEach((x, n) => { x.classList.toggle("front", n === f); $$("button", x).forEach(p => { p.tabIndex = n === f ? 0 : -1; }); });
-    label();
+  let pos = 0, vel = 0, goal = 0, from = 0, w = 6, t0 = 0, rolling = false; /* pos в карточках, vel в карточках за секунду */
+  let away = 1, a0 = 1, a1 = 1, at = 0, aDur = 0;                             /* 1 = кольцо спрятано внизу, 0 = на месте */
+  let raf = 0, shown = -1;
+  const draw = () => {
+    fan.style.transform = `perspective(1300px) translate3d(0,${(away * 40).toFixed(3)}vh,calc(var(--r)*${(away - 1).toFixed(4)} - ${(away * 1600).toFixed(1)}px)) rotateX(${(-9 - 15 * away).toFixed(3)}deg) rotateY(${(-45 * pos + 230 * away).toFixed(3)}deg)`;
+    const f = mod(Math.round(pos)); if (f === shown) return;
+    if (li[shown]) li[shown].classList.remove("front");
+    li[f].classList.add("front"); shown = f;
+    li.forEach((x, n) => $$("button", x).forEach(b => { b.tabIndex = n === f ? 0 : -1; }));
+    cap.innerHTML = $(".cap", own[f % own.length]).innerHTML;
   };
-  const turn = d => {
-    $$("video[controls]", fan).forEach(v => { $(".play", v.parentNode).hidden = false; v.remove(); });
-    a += d; paint();
+  const tick = now => {
+    raf = 0;
+    if (rolling) { /* пружина без отскока, считается от времени: не дёргается, даже если телефон пропустил кадр */
+      const t = Math.max(0, now - t0) / 1000, d = from - goal, k = vel + w * d, e = Math.exp(-w * t);
+      pos = goal + (d + k * t) * e;
+      if (t > .25 && Math.abs(pos - goal) < .0015) { pos = goal; rolling = false; }
+    }
+    if (aDur) { const t = Math.min(1, Math.max(0, now - at) / aDur); away = a0 + (a1 - a0) * (1 - Math.pow(1 - t, 4)); if (t === 1) aDur = 0; }
+    draw(); if (rolling || aDur) go();
   };
-  let busy = 0; /* одно движение = ровно одна картинка, пока она едет, новые нажатия не копятся */
-  const hand = d => {
-    if (!d || performance.now() < busy) return;
-    busy = performance.now() + 480; fan.style.setProperty("--spin", ".6s"); turn(Math.sign(d));
-  };
-  paint();
-  addEventListener("scene", e => {
-    if (e.detail.el !== stage) return;
-    label(); fan.style.setProperty("--spin", "1.7s"); setTimeout(() => fan.style.setProperty("--spin", ".9s"), 1700);
-  });
+  const go = () => { if (!raf) raf = requestAnimationFrame(tick); };
+  const speed = () => { if (!rolling) return 0; const t = (performance.now() - t0) / 1000, d = from - goal, k = vel + w * d; return (k - w * (d + k * t)) * Math.exp(-w * t); };
+  const roll = (to, v, pull) => { from = pos; goal = to; vel = v; w = pull; t0 = performance.now(); rolling = true; go(); };
+  const hand = d => { const v = speed(); roll((rolling ? goal : Math.round(pos)) + Math.sign(d), v, 8); };
+  const show = (on, ms) => { a0 = away; a1 = on ? 0 : 1; at = performance.now(); aDur = ms; go(); };
+  draw(); if (stage.classList.contains("on")) show(true, 1500);
+  addEventListener("scene", e => { const on = e.detail.el === stage; if (on || away < 1) show(on, on ? 1500 : 600); });
   $(".next").onclick = () => hand(1); $(".prev").onclick = () => hand(-1);
-  fan.addEventListener("click", e => { if (e.target.closest("video")) return; if (!e.target.closest("button")) hand(e.clientX < innerWidth / 2 ? -1 : 1); }); /* слева крутится против часовой, справа по часовой */
-  /* кольцо крутится прямо за пальцем */
-  let y0 = 0, side = false;
-  const drop = d => { fan.classList.remove("drag"); fan.style.setProperty("--a", a); if (x0 !== null && side) hand(d); x0 = null; side = false; };
-  stage.addEventListener("touchstart", e => { if (e.touches.length > 1) { drop(0); return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; moved = 0; side = false; }, { passive: true });
-  stage.addEventListener("touchmove", e => {
-    if (x0 === null) return; moved = x0 - e.touches[0].clientX;
-    if (!side && Math.abs(moved) > 12 && Math.abs(moved) > Math.abs(e.touches[0].clientY - y0)) side = true;
-    if (side) { fan.classList.add("drag"); fan.style.setProperty("--a", (a + Math.max(-1, Math.min(1, moved / (innerWidth * .6)))).toFixed(3)); }
-  }, { passive: true });
-  stage.addEventListener("touchend", () => drop(Math.abs(moved) > 40 ? Math.sign(moved) : 0), { passive: true });
-  stage.addEventListener("touchcancel", () => drop(0), { passive: true });
-  /* тачпад: один жест вбок = одна картинка, хвост инерции не считается */
-  let tail = 0;
+
+  /* палец или мышь держит кольцо */
+  let hold = null, eat = false;
+  const grab = (x, y, t) => { hold = { x, y, base: Math.round(pos), pos, side: false, log: [[t, x]], caught: Math.abs(speed()) > .4 }; eat = hold.caught; if (hold.caught) rolling = false; };
+  const pull = (x, y, t) => { /* t = когда палец двинулся на самом деле: на медленном телефоне события приходят пачкой */
+    if (!hold) return; const h = hold;
+    h.log.push([t, x]); while (h.log.length > 2 && t - h.log[0][0] > 90) h.log.shift();
+    if (!h.side) {
+      if (Math.abs(x - h.x) < 8 || Math.abs(x - h.x) <= Math.abs(y - h.y)) return;
+      h.side = eat = true; rolling = false; h.x = x; h.pos = pos;
+    }
+    pos = h.pos + (h.x - x) / (fan.offsetWidth * .92); go();
+  };
+  const drop = e => {
+    const h = hold; hold = null; if (!h) return; setTimeout(() => { if (!hold) eat = false; }, 350);
+    if (!h.side) { if (h.caught) roll(Math.round(pos), 0, 8); return; }
+    const p = h.log[0], q = h.log[h.log.length - 1], dt = q[0] - p[0];
+    let v = dt > 4 && e.timeStamp - q[0] < 70 ? (p[1] - q[1]) / (fan.offsetWidth * .92) / dt * 1000 : 0; v = Math.max(-16, Math.min(16, v));
+    let to = Math.round(pos + v * .36); if (to === h.base && Math.abs(v) > .7) to += Math.sign(v);
+    const d = to - pos; roll(to, v, d * v > 0 ? Math.max(4.2, Math.min(12, v / d)) : 8);
+  };
+  stage.addEventListener("touchstart", e => { if (e.touches.length > 1) return drop(e); grab(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp); }, { passive: true });
+  stage.addEventListener("touchmove", e => { if (e.touches.length === 1) pull(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp); }, { passive: true });
+  ["touchend", "touchcancel"].forEach(t => stage.addEventListener(t, drop, { passive: true }));
+  fan.addEventListener("dragstart", e => e.preventDefault());
+  fan.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) { grab(e.clientX, e.clientY, e.timeStamp); fan.classList.add("drag"); } });
+  addEventListener("pointermove", e => { if (e.pointerType === "mouse") pull(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
+  ["pointerup", "pointercancel"].forEach(t => addEventListener(t, e => { if (e.pointerType === "mouse") { drop(e); fan.classList.remove("drag"); } }));
+  /* после прокрутки или остановки пальцем нажатие не должно ничего открыть */
+  addEventListener("click", e => { if (eat && fan.contains(e.target)) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);
+  fan.addEventListener("click", e => { if (!e.target.closest("button")) hand(e.clientX < innerWidth / 2 ? -1 : 1); }); /* слева крутится против часовой, справа по часовой */
+  /* тачпад: кольцо едет вместе с жестом, инерцию даёт сам тачпад */
+  let rest = 0;
   stage.addEventListener("wheel", e => {
     if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
-    e.preventDefault(); const t = performance.now(), fresh = t - tail > 160; tail = t;
-    if (fresh && Math.abs(e.deltaX) > 1) hand(e.deltaX);
+    e.preventDefault(); rolling = false; pos += Math.max(-.6, Math.min(.6, e.deltaX / (fan.offsetWidth * .92))); go();
+    clearTimeout(rest); rest = setTimeout(() => { if (!hold) roll(Math.round(pos), 0, 8); }, 110);
   }, { passive: false });
 }
 
