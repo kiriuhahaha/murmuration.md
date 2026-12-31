@@ -28,7 +28,7 @@ const TALK = [
   [[TEAM, "Спасибо, что тренировались вместе с нами.", "Mulțumim că v-ați antrenat cu noi."], [TEAM, "Сколько подтянешься в хорошей компании?", "Câte tracțiuni faci într-o companie bună?"]]
 ];
 /* аватарки: наш знак без подписи в разных фирменных цветах */
-const LOOK = [["#0635FF", "#D9FF0B"], ["#FC6728", "#13162c"], ["#13162c", "#FC6728"], ["#D9FF0B", "#0635FF"], ["#13162c", "#D9FF0B"], ["#FC6728", "#F7F8FF"], ["#0635FF", "#F7F8FF"]];
+const LOOK = [["#0635FF", "#D9FF0B"], ["#FC6728", "#13162c"], ["#13162c", "#FC6728"], ["#D9FF0B", "#0635FF"], ["#13162c", "#D9FF0B"], ["#D9FF0B", "#13162c"], ["#0635FF", "#FC6728"]];
 const ro = () => document.documentElement.lang === "ro", T = (a, b) => ro() ? b : a;
 const all = s => [...document.querySelectorAll(s)];
 const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
