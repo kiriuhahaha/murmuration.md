@@ -98,6 +98,12 @@ const slam = (s, wait) => {
   line.animate([{ transform: "scaleX(0)", transformOrigin: "0 50%", easing: BOTH }, { transform: "scaleX(1)", transformOrigin: "0 50%", offset: .5 }, { transform: "scaleX(1)", transformOrigin: "100% 50%", offset: .51, easing: BOTH }, { transform: "scaleX(0)", transformOrigin: "100% 50%" }], { duration: 520, delay: cutAt - 220, fill: "both" });
   t.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(0)" }], { duration: cutAt + 470 });
   t.animate([{ transform: "scaleY(0)", easing: OUT }, { transform: "none" }], { duration: 700, delay: cutAt + 470 });
+  /* «до 10 января» выпрыгивает следом буква за буквой из-под нижнего края строки */
+  const d = $(".till .w>span", s);
+  if (d) {
+    if (!d.firstElementChild) d.replaceChildren(...[...d.textContent].map(c => { const x = document.createElement("span"); x.className = "lt"; x.textContent = c; return x; }));
+    $$(".lt", d).forEach((x, i) => x.animate([{ transform: "translate3d(0,150%,0) rotate(9deg)" }, { transform: "translate3d(0,-7%,0) rotate(-1.5deg)", offset: .62 }, { transform: "none" }], { duration: 720, delay: cutAt + 640 + i * 38, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" }));
+  }
   later(() => box.replaceWith(), cutAt + 1200);
 };
 

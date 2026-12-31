@@ -166,16 +166,8 @@ if (deck) {
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
     busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.classList.contains("fx-w") ? 1500 : 860); return true;
   };
-  /* вопросы: первый открыт сразу, дальше открываются по одному */
-  const ask = $(".faq"), qs = ask ? $$("details", ask) : [];
-  if (qs.length) {
-    let q = 0; const open = i => { q = i; qs.forEach((x, k) => { x.open = k === i; }); };
-    qs.forEach((x, i) => x.addEventListener("toggle", () => { if (x.open) q = i; }));
-    addEventListener("scene", e => { if (e.detail.el === ask) open(e.detail.dir < 0 ? qs.length - 1 : 0); });
-    ask.turnStep = d => { if (!qs[q + d]) return false; open(q + d); return true; };
-  }
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
-  /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?», «Что есть у резидента», карусель, вопросы (колесо, палец, клавиши) */
+  /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?», «Что есть у резидента», карусель (колесо, палец, клавиши). Вопросы открываются только нажатием */
   const inner = dir => {
     if (performance.now() < busy) return true;
     const f = scenes[at].turnStep;
@@ -224,8 +216,8 @@ if (deck) {
 /* истории переключаются сами, пока экран открыт; нажатие выбирает вручную. ms = 0: само не переключается, листает только человек */
 const cycle = (box, items, ms, paint) => {
   let i = 0, timer = 0, auto = true, far = 0; /* far: до какого пункта человек уже дошёл */
-  const set = k => { i = (k + items.length) % items.length; far = Math.max(far, i); paint(i); clearTimeout(timer); if (ms && auto && box.closest(".scene.on")) timer = setTimeout(() => set(i + 1), ms); };
-  addEventListener("scene", e => { clearTimeout(timer); if (e.detail.el.contains(box)) { far = 0; auto = e.detail.dir >= 0; set(auto ? 0 : -1); } });
+  const set = (k, fresh) => { i = (k + items.length) % items.length; far = Math.max(far, i); paint(i, auto && !!ms, fresh); clearTimeout(timer); if (ms && auto && box.closest(".scene.on")) timer = setTimeout(() => set(i + 1), ms); };
+  addEventListener("scene", e => { clearTimeout(timer); if (e.detail.el.contains(box)) { far = 0; auto = e.detail.dir >= 0; set(auto ? 0 : -1, true); } });
   if (box.closest(".scene.on")) set(0); else paint(0);
   return { pick: k => { auto = false; set(k); }, step: d => { auto = false; set(i + d); return i; }, next: d => { if (i + d < 0 || i + d >= items.length || (d > 0 && auto && ms && far === items.length - 1)) return false; auto = false; set(i + d); return true; } };
 };
@@ -240,11 +232,23 @@ if (deck) {
   if (tales) {
     const li = [...tales.children], bars = $(".bars"), view = $$(".view picture");
     bars.innerHTML = li.map((x, n) => `<button type="button" aria-label="${n + 1}"><i></i></button>`).join("");
-    const b = [...bars.children], c = cycle(tales, li, 5600, k => { li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); b.forEach((x, n) => { x.className = n < k ? "done" : ""; if (n === k) { x.offsetWidth; x.className = "now"; } }); });
+    /* полоски: сами идут ровно; если листает человек, полоска мягко доезжает с того места, где была, и следующая подхватывает движение */
+    const b = [...bars.children], line = b.map(x => x.firstChild), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+    const run = (x, frames, o) => { const old = x.film; x.film = x.animate(frames.map(v => ({ transform: `scaleX(${v})` })), Object.assign({ fill: "both" }, o)); if (old) old.cancel(); };
+    const fill = (k, auto, fresh) => {
+      const cur = line.map(x => { const m = getComputedStyle(x).transform; return m === "none" ? 1 : +m.slice(7).split(",")[0]; });
+      const todo = line.map((x, n) => n).filter(n => !(auto && n === k) && Math.abs(cur[n] - (n <= k ? 1 : 0)) > .002);
+      if (cur[k] > .99 || todo[0] > k) todo.reverse(); /* назад убираются с последней */
+      line.forEach((x, n) => { if (!x.animate || calm || fresh) { x.style.transform = `scaleX(${n < k || (n === k && !auto) ? 1 : 0})`; if (x.film) { x.film.cancel(); x.film = null; } } });
+      if (!line[0].animate || calm) { if (auto) line[k].style.transform = "none"; return; }
+      if (!fresh) todo.forEach((n, q) => { const to = n <= k ? 1 : 0; run(line[n], [cur[n], to], { duration: 420 + 420 * Math.abs(to - cur[n]), delay: q * 260, easing: "cubic-bezier(.45,.05,.2,1)" }); });
+      if (auto) { const back = !fresh && cur[k] > .01 ? 500 : 0; if (back) { run(line[k], [cur[k], 0], { duration: back, easing: "cubic-bezier(.45,.05,.2,1)" }); const f = line[k].film; f.onfinish = () => { if (line[k].film === f) run(line[k], [0, 1], { duration: 5600 - back }); }; } else run(line[k], [0, 1], { duration: 5600 }); }
+    };
+    const c = cycle(tales, li, 5600, (k, auto, fresh) => { li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); fill(k, auto, fresh); });
     /* колёсико и палец листают пункты по одному; пока их не трогали, они идут сами */
-    tales.closest(".scene").turnStep = d => { if (!c.next(d)) return false; b.forEach(x => { if (x.className === "now") x.className = "done"; }); return true; };
-    const step = d => { b[c.step(d)].className = "done"; }, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
-    b.forEach((x, n) => x.addEventListener("click", () => { c.pick(n); b[n].className = "done"; }));
+    tales.closest(".scene").turnStep = c.next;
+    const step = d => c.step(d), box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
+    b.forEach((x, n) => x.addEventListener("click", () => c.pick(n)));
     $(".flip .back").onclick = () => step(-1); $(".flip .fwd").onclick = () => step(1);
     /* смахнуть вбок или нажать на левую либо правую половину фото */
     let x0 = null, y0 = 0, slid = 0;
@@ -261,8 +265,9 @@ if (fan && deck) {
   /* видео выглядит как Reels, фото как пост в ленте Instagram; лайк настоящий на вид и всегда 777-й */
   const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, ava = '<i><img src="img/ava.webp" alt="" width="132" height="132"></i>';
   const B = (what, n, name, d, extra = "") => `<button class="act-i${what === "like" ? " like" : ""}" type="button" data-do="${what}" data-n="${n}"${/like|save/.test(what) ? ' aria-pressed="false"' : ""} aria-label="${name}">${I(d)}${extra}</button>`;
-  own.forEach((x, n) => {
-    const s = $(".shot", x), like = B("like", n, "Нравится / Îmi place", '<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>', "<em>777</em>"),
+  /* data-id: номер карточки для комментариев и ссылок в feed.js, он не зависит от порядка в карусели */
+  own.forEach(x => {
+    const n = x.dataset.id, s = $(".shot", x), like = B("like", n, "Нравится / Îmi place", '<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>', "<em>777</em>"),
       talk = B("talk", n, "Комментарии / Comentarii", '<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>', "<em></em>"), send = B("send", n, "Отправить другу / Trimite unui prieten", '<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>'), save = B("save", n, "Сохранить / Salvează", '<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>');
     if ($(".play", s)) {
       s.insertAdjacentHTML("beforeend", `<div class="ig"><b class="ig-t">Reels</b><span class="ig-r">${like}${talk}${send}${save}</span><span class="ig-b">${ava}<b>murmuration.md</b></span><span class="ig-l"></span></div>`);
@@ -330,17 +335,19 @@ if (fan && deck) {
   const spring = t => { const a = w * .74, q = w * .673, d = from - goal, e = Math.exp(-a * t), c = Math.cos(q * t), n = Math.sin(q * t); return [goal + e * (d * c + (vel + a * d) / q * n), e * (vel * c - (a * vel + (a * a + q * q) * d) / q * n)]; };
   const speed = () => rolling ? spring((performance.now() - t0) / 1000)[1] : 0;
   const roll = (to, v, pull) => { if (rolling) pos = spring((performance.now() - t0) / 1000)[0]; from = pos; goal = to; vel = v; w = pull; t0 = performance.now(); rolling = true; fan.classList.add("spin"); shoot(); go(); if (small) dispatchEvent(new CustomEvent("mm-calm", { detail: 700 })); };
+  const isVideo = n => !!$(".play", own[(Math.round(n) % own.length + own.length) % own.length]); /* на этом месте видео? */
   let seen = 0; /* сколько карточек уже пролистано с начала */
   const mark = d => { seen = Math.max(0, Math.min(own.length - 1, seen + d)); };
   /* колёсико: каждый щелчок сразу добавляет карточку, кольцо догоняет их одним движением без остановок.
      Следующий экран открывается только новым движением, когда последняя карточка уже встала */
-  let acc = 0, armed = false;
+  let acc = 0, armed = false, stand = 0; /* быстрое вращение останавливается на ближайшем видео: stand = до какого времени стоим на нём */
   stage.wheelRing = (d, fresh) => {
     const s = Math.sign(d), end = () => s > 0 ? seen >= own.length - 1 : seen <= 0;
-    if (fresh) { if (end() && !(rolling && Math.abs(pos - goal) > .3)) return false; armed = true; acc = s * 45; }
+    if (fresh) { if (end() && !(rolling && Math.abs(pos - goal) > .3)) return false; armed = true; stand = 0; acc = s * 45; }
     if (!armed || !s) return true;
+    if (performance.now() < stand) { acc = 0; return true; }
     acc = (Math.sign(acc) === s ? acc : 0) + (Math.abs(d) >= 80 ? s * 90 * Math.max(1, Math.round(Math.abs(d) / 120)) : d);
-    while (Math.abs(acc) >= 90) { acc -= s * 90; if (end()) { acc = 0; break; } hand(s); }
+    while (Math.abs(acc) >= 90) { acc -= s * 90; if (end()) { acc = 0; break; } hand(s); if (isVideo(goal)) { acc = 0; stand = performance.now() + (Math.abs(d) >= 80 ? 480 : 800); break; } }
     return true;
   };
   /* палец вверх или вниз и клавиши: по одной карточке */
@@ -370,6 +377,7 @@ if (fan && deck) {
     const p = h.log[0], q = h.log[h.log.length - 1], dt = q[0] - p[0];
     let v = dt > 4 && e.timeStamp - q[0] < 70 ? (p[1] - q[1]) / (fan.offsetWidth * .92) / dt * 1000 : 0; v = Math.max(-16, Math.min(16, v));
     let to = Math.round(pos + v * .36); if (to === h.base && Math.abs(v) > .7) to += Math.sign(v);
+    if (Math.abs(to - h.base) > 1 && !isVideo(to)) to -= Math.sign(to - h.base); /* сильный свайп приходит на видео */
     mark(to - h.base); const d = to - pos; roll(to, v, d * v > 0 ? Math.max(4.2, Math.min(12, v / d)) : 8);
   };
   stage.addEventListener("touchstart", e => { if (e.touches.length > 1) return drop(e); grab(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp); }, { passive: true });
