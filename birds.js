@@ -93,6 +93,7 @@ const draw = () => {
     ctx.drawImage(sheet(cols[b.ci], d), fr * SIZE, 0, SIZE, SIZE, -s / 2, -s / 2, s, s);
   }
 };
+let back = 0;
 const loop = now => {
   raf = requestAnimationFrame(loop);
   if (TOUCH && now - last < 30) return; /* на телефоне 30 кадров в секунду: беречь батарею */
@@ -107,8 +108,9 @@ addEventListener("resize", resize);
 /* при смене экрана стая на миг тает и появляется в цветах нового блока */
 addEventListener("scene", e => {
   const next = name(e.detail.el); if (CALM) e.detail.el.prepend(cv); if (!e.detail.dir) { tone = next; return; }
-  cv.classList.add("away"); if (TOUCH) hold = performance.now() + 620;
-  setTimeout(() => { tone = next; cv.classList.remove("away"); }, TOUCH ? 640 : 380);
+  cv.classList.add("away"); hold = Math.max(hold, performance.now() + 380);
+  /* возвращаем стаю, только когда ленты уже ушли: под ними браузер ждёт невидимый холст и подвисает */
+  clearTimeout(back); back = setTimeout(() => { tone = next; draw(); cv.classList.remove("away"); }, hold - performance.now() + 20);
 });
 if (!TOUCH) addEventListener("pointermove", e => { px = e.clientX / W - .5; py = e.clientY / H - .5; }, { passive: true });
 if (!DECK) addEventListener("scroll", () => { for (const s of document.querySelectorAll(".scene")) { const r = s.getBoundingClientRect(); if (r.top < H / 2 && r.bottom > H / 2) tone = name(s); } }, { passive: true });

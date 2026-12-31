@@ -184,7 +184,8 @@ const intro = async () => {
   keys.forEach(k => addEventListener(k, skip, { passive: true })); addEventListener("scene-go", skip, { once: true });
   const pic = $("img", man), nap = ms => new Promise(r => setTimeout(r, ms));
   await Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, window.MMFlock ? MMFlock.ready : 0, pic.decode ? pic.decode().catch(() => {}) : 0]), nap(2200)]);
-  await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); if (over) return;
+  /* ждём, пока браузер закончит загрузку и кадры пойдут ровно, но не дольше секунды */
+  await new Promise(r => { const t0 = performance.now(); let p = t0, ok = 0; const f = () => { const n = performance.now(); ok = n - p < 26 ? ok + 1 : 0; p = n; ok > 7 || n - t0 > 1000 ? r() : requestAnimationFrame(f); }; requestAnimationFrame(f); }); if (over) return;
   const play = (el, k, o) => { if (el) all.push(el.animate(k, Object.assign({ easing: OUT, fill: "backwards" }, o))); };
   if (!line.firstElementChild) line.innerHTML = line.textContent.split(/( )/).map(t => t === " " ? " " : `<span class="wd">${t}</span>`).join("");
   const ready = window.MMFlock ? MMFlock.gather(hero, .5) : 0, T = (ready || .95) * 1000, r = line.getBoundingClientRect(), wd = $$(".wd", line);
