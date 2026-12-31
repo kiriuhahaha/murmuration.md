@@ -540,3 +540,7 @@ html:not(.deck) .flip{display:none}
 @media(prefers-reduced-motion:reduce){.like[aria-pressed=true] svg{animation:none}}
 @media(min-width:760px){.shot.post{font-size:14px}.po-h{padding:10px 13px}.po-h i{width:32px;height:32px}.po-h b{font-size:14.5px}.po-f{padding:10px 13px 14px}.po-f p{font-size:13.5px}.po-f small{font-size:12px}}
 .vbox .reel{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+/* 31.12: на телефоне под кнопку «Стать резидентом» оставлено место, фото не заходит под неё */
+@media(max-width:759px){.who.has-stick{padding-bottom:92px}.who .duo img{width:min(100%,max(130px,100vh - 534px));width:min(100%,max(130px,100svh - 534px))}}
+@media(max-width:359px){.who .duo img{width:min(100%,max(130px,100svh - 560px))}}
+.who .pair .btn{display:none}@media(min-width:1100px){.who .pair .btn{display:inline-flex;margin-top:26px;box-shadow:0 0 0 2px var(--navy)}}
