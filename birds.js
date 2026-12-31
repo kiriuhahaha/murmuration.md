@@ -24,17 +24,17 @@ const makeBird = () => {
 const resize = () => {
   const same = innerWidth === W && birds.length;
   W = innerWidth; H = innerHeight;
-  const dpr = Math.min(devicePixelRatio || 1, TOUCH ? 1.5 : 2, Math.sqrt(3.2e6 / (W * H)));
+  const dpr = Math.min(devicePixelRatio || 1, TOUCH ? 1.25 : 2, Math.sqrt(3.2e6 / (W * H)));
   cv.width = W * dpr; cv.height = H * dpr; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   if (cvS) { cvS.width = Math.round(W * .3); cvS.height = Math.round(H * .3); ctxS.setTransform(.3, 0, 0, .3, 0, 0); }
   if (same) return; /* на телефоне прячется адресная строка: стаю не трогаем */
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
-  const want = Math.round((TOUCH ? 56 : Math.min(560, Math.max(180, W * H / 2300))) * (weak ? .6 : 1));
+  const want = Math.round((TOUCH ? 40 : Math.min(560, Math.max(180, W * H / 2300))) * (weak ? .6 : 1));
   while (birds.length < want) birds.push(makeBird());
   birds.length = want; birds.forEach((b, i) => { b.u = (i + .5) / want; });
 };
 const toneEls = [...document.querySelectorAll("section,.ribbon")].map(el => [el, el.matches(".on-blue") ? "blue" : el.matches(".on-orange") ? "orange" : el.matches(".on-white,.on-lime,.ribbon") ? "light" : "dark"]);
-const quietEls = [...document.querySelectorAll("h2,h3,.scene p,summary,.top>*,.foot-t,.fan,.foot,.f,.chips,.pick button,.tales")];
+const quietEls = [...document.querySelectorAll("h2,h3,.scene p,summary,.top>*,.foot-t,.fan,.foot,.f,.chips,.pick button,.tales,.view,.one-pic,.pic")];
 const rects = () => {
   tones = []; quiet = [];
   for (const [el, tone] of toneEls) { const r = el.getBoundingClientRect(); if (r.bottom > 0 && r.top < H) tones.push([r.top, r.bottom, tone]); }
@@ -126,12 +126,13 @@ const draw = () => {
   if (cvS) { ctxS.clearRect(0, 0, W, H); paint(ctxS, soft, 4); }
   for (let i = shocks.length - 1; i >= 0; i--) { const s = shocks[i]; s.r += (200 - s.r) * .09; s.a *= .93; if (s.a < .02) { shocks.splice(i, 1); continue; } ctx.strokeStyle = s.c; ctx.globalAlpha = s.a; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2); ctx.stroke(); ctx.globalAlpha = 1; }
 };
-let last = 0, raf = 0;
+let last = 0, raf = 0, fresh = 0, hold = 0;
 const loop = now => {
   raf = requestAnimationFrame(loop);
   if (TOUCH && now - last < 30) return; /* на телефоне 30 кадров в секунду: беречь батарею */
   const dt = Math.min(2.2, (now - last) / 16.67); last = now;
-  if (frame++ % 4 === 0) rects();
+  if (DECK ? now > fresh : frame % 4 === 0) { rects(); fresh = now + 500; } frame++;
+  if (now < hold) return;
   step(dt); draw();
 };
 const run = () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
@@ -144,7 +145,9 @@ addEventListener("pointerdown", e => {
 }, { passive: true });
 /* смена экрана: стая проносится через весь экран в сторону движения */
 addEventListener("scene", e => {
-  const { dir, tone: t } = e.detail; setTimeout(() => { tone = t; }, 260); target = null; if (!dir) return;
+  const { dir, tone: t } = e.detail; setTimeout(() => { tone = t; }, 260); target = null; if (!dir) return; fresh = 0;
+  /* на телефоне стая прячется на время перелистывания: вся мощность уходит на переход */
+  if (TOUCH) { hold = performance.now() + 700; fresh = hold; cv.classList.add("away"); setTimeout(() => cv.classList.remove("away"), 720); return; }
   rush = performance.now() + 620;
   for (const b of birds) { b.vy = -dir * (9 + Math.random() * 12); b.vx += (Math.random() - .5) * 9; if (Math.random() < .55) { b.x = Math.random() * W; b.y = dir > 0 ? H + Math.random() * H * .5 : -Math.random() * H * .5; } }
 });

@@ -42,35 +42,7 @@ if (ribbon) {
   watch(ribbon, on => ribbon.classList.toggle("off", !on));
 }
 
-/* ---------- вырезанные участники: кадры лежат в одной картинке, рисуются по одному ---------- */
-const cuts = $$(".cut[data-sprite]").map(box => {
-  const n = +box.dataset.n, cols = +box.dataset.cols, still = $("img", box), sheet = new Image(), o = { box, on: false, ready: false };
-  sheet.decoding = "async";
-  sheet.onload = () => {
-    const w = sheet.naturalWidth / cols, h = sheet.naturalHeight / Math.ceil(n / cols), c = document.createElement("canvas"), x = c.getContext("2d");
-    let i = 0, step = 1;
-    c.width = w; c.height = h;
-    o.draw = () => { x.clearRect(0, 0, w, h); x.drawImage(sheet, i % cols * w, (i / cols | 0) * h, w, h, 0, 0, w, h); if (i + step < 0 || i + step >= n) step = -step; i += step; };
-    o.draw(); box.append(c); still.hidden = true; o.ready = true;
-  };
-  o.load = () => { if (!sheet.src) sheet.src = box.dataset.sprite; };
-  return o;
-});
-if (cuts.length && !calm) {
-  const go = () => cuts.forEach(c => c.load());
-  if (document.readyState === "complete") go(); else addEventListener("load", go);
-  let last = 0;
-  const tick = t => { requestAnimationFrame(tick); if (t - last < 84 || document.hidden) return; last = t; cuts.forEach(c => { if (c.ready && (c.on || !deck)) c.draw(); }); };
-  requestAnimationFrame(tick);
-}
-
 /* ---------- видео ---------- */
-const saver = navigator.connection && navigator.connection.saveData;
-const films = calm || saver ? [] : $$(".film video");
-const film = (v, on) => {
-  if (!v.src) { if (!on) return; v.muted = true; v.src = `video/${v.dataset.v}-${innerWidth < 760 ? 540 : 720}.mp4`; }
-  if (on) { const p = v.play(); if (p) p.catch(() => {}); } else v.pause();
-};
 /* ролики с мероприятий грузятся только по нажатию */
 $$("[data-video]").forEach(b => b.addEventListener("click", e => {
   e.stopPropagation();
@@ -141,7 +113,7 @@ if (deck) {
   });
   document.body.append(dots);
   const COLORS = { navy: "#13162c", blue: "#0635FF", lime: "#D9FF0B", white: "#F7F8FF", orange: "#FC6728" };
-  let layer = 0, busy = 0;
+  let layer = 0, busy = 0; const touch = matchMedia("(hover:none)").matches;
   const show = (i, dir) => {
     const s = scenes[i], old = scenes[at], [a, b] = bg.children;
     root.style.setProperty("--dir", dir);
@@ -155,10 +127,7 @@ if (deck) {
     setTimeout(() => { root.dataset.tone = s.dataset.tone; }, dir ? 260 : 0);
     [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
     if (stick) stick.classList.toggle("show", s.classList.contains("has-stick"));
-    films.forEach(v => { const on = s.contains(v); if (on) film(v, true); else setTimeout(() => { if (!scenes[at].contains(v)) film(v, false); }, 700); });
-    if (scenes[i + 1]) films.forEach(v => { if (scenes[i + 1].contains(v) && !v.src) { v.preload = "auto"; v.src = `video/${v.dataset.v}-${innerWidth < 760 ? 540 : 720}.mp4`; } });
     $$("video[controls]").forEach(v => v.pause());
-    cuts.forEach(c => { c.on = s.contains(c.box); });
     if (ribbon) ribbon.classList.toggle("off", i !== 0);
     at = i; root.dataset.at = i;
     dispatchEvent(new CustomEvent("scene", { detail: { dir, tone: s.dataset.tone, el: s } }));
@@ -166,7 +135,7 @@ if (deck) {
   go = i => {
     const t = performance.now();
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
-    busy = t + 820; show(i, i > at ? 1 : -1); return true;
+    busy = t + (touch ? 560 : 820); show(i, i > at ? 1 : -1); return true;
   };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
   /* колесо и тачпад: инерция не перелистывает лишние экраны */
@@ -204,7 +173,7 @@ if (deck) {
   const first = byHash(location.hash);
   show(first > 0 ? first : 0, 0);
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("still")));
-} else films.forEach(v => watch(v, on => film(v, on)));
+}
 
 /* боли и истории переключаются сами, пока экран открыт; нажатие выбирает вручную */
 const cycle = (box, items, ms, paint) => {
@@ -222,9 +191,9 @@ if (deck) {
   }
   const tales = $(".tales");
   if (tales) {
-    const li = [...tales.children], bars = $(".bars");
+    const li = [...tales.children], bars = $(".bars"), view = $$(".view picture");
     bars.innerHTML = li.map((x, n) => `<button type="button" aria-label="${n + 1}"><i></i></button>`).join("");
-    const b = [...bars.children], c = cycle(tales, li, 3600, k => { li.forEach((x, n) => x.classList.toggle("on", n === k)); b.forEach((x, n) => { x.className = n < k ? "done" : ""; if (n === k) { x.offsetWidth; x.className = "now"; } }); });
+    const b = [...bars.children], c = cycle(tales, li, 5600, k => { li.forEach((x, n) => x.classList.toggle("on", n === k)); view.forEach((x, n) => x.classList.toggle("on", n === k)); b.forEach((x, n) => { x.className = n < k ? "done" : ""; if (n === k) { x.offsetWidth; x.className = "now"; } }); });
     b.forEach((x, n) => x.addEventListener("click", () => { c.pick(n); b[n].className = "done"; }));
     tales.addEventListener("click", c.next);
   }
@@ -292,7 +261,7 @@ if (deck) {
   const step = () => {
     let move = 0;
     x += (tx - x) * .09; y += (ty - y) * .09;
-    const c = $(".on .cut canvas") || $(".on .cut img");
+    const c = $(".on .cut picture img") || $(".on .cut img");
     if (c) c.style.transform = `translate3d(${(-x * 26).toFixed(1)}px,${(-y * 12 + 6).toFixed(1)}px,0)`;
     /* пружина: буква рядом с пальцем вытягивается вверх и возвращается */
     box.forEach(b => {
@@ -325,6 +294,7 @@ if (deck) {
 const setLang = l => {
   root.lang = l; document.title = titles[l];
   nodes.forEach(n => { n.innerHTML = n.dataset[l]; });
+  $$("[data-ph-ro]").forEach(n => { n.dataset.phRu = n.dataset.phRu || n.placeholder; n.placeholder = l === "ro" ? n.dataset.phRo : n.dataset.phRu; });
   expire(); countdown(l); split(); letters(); fit(); dispatchEvent(new Event("mm-text"));
   $$(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === l));
 };
@@ -341,8 +311,8 @@ const FORM = null, OWNER = "https://t.me/kiriuhahaha";
 const form = $(".apply");
 if (form) form.addEventListener("submit", async e => {
   e.preventDefault();
-  const d = Object.fromEntries(new FormData(form)), ro = document.documentElement.lang === "ro", done = $(".done"), btn = $("button", form);
-  const text = `${ro ? "Salut. Vreau să devin rezident Murmuration" : "Привет. Хочу стать резидентом Murmuration"}\n${ro ? "Nume" : "Имя"}: ${d.name}\n${ro ? "Contact" : "Контакт"}: ${d.contact}${d.why ? `\n${ro ? "Ce mă oprește" : "Что мешает"}: ${$("input:checked+span", form).textContent}` : ""}`;
+  const d = Object.fromEntries(new FormData(form)), why = $$("input:checked+span", form).map(x => x.textContent).join(", "), ro = document.documentElement.lang === "ro", done = $(".done"), btn = $("button", form);
+  const text = `${ro ? "Salut. Vreau să devin rezident Murmuration" : "Привет. Хочу стать резидентом Murmuration"}\n${ro ? "Nume" : "Имя"}: ${d.name}\n${ro ? "Contact" : "Контакт"}: ${d.contact}${why ? `\n${ro ? "Ce mă oprește" : "Что мешает"}: ${why}` : ""}`;
   const viaTelegram = () => {
     const url = OWNER + "?text=" + encodeURIComponent(text);
     done.innerHTML = ro ? "Mesajul e gata în Telegram. Mai rămâne să apeși «Trimite». " : "Сообщение готово в Telegram. Осталось нажать «Отправить». ";
@@ -352,7 +322,7 @@ if (form) form.addEventListener("submit", async e => {
   if (FORM) {
     btn.disabled = true;
     try {
-      await fetch(FORM.url, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [FORM.name]: d.name, [FORM.contact]: d.contact, [FORM.why]: d.why || "" }) });
+      await fetch(FORM.url, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [FORM.name]: d.name, [FORM.contact]: d.contact, [FORM.why]: why }) });
       done.textContent = ro ? "Am primit. Îți scriem în curând." : "Заявка у нас. Скоро напишем.";
     } catch (err) { viaTelegram(); }
     btn.disabled = false;
