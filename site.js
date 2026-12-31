@@ -164,7 +164,7 @@ if (deck) {
   go = i => {
     const t = performance.now();
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
-    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.classList.contains("fx-w") ? 1150 : 860); return true;
+    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.classList.contains("fx-w") ? 1500 : 860); return true;
   };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
   /* колесо и тачпад: инерция не перелистывает лишние экраны */
@@ -175,7 +175,10 @@ if (deck) {
     lastT = t; lastD = Math.abs(d);
     if (!edge(dir)) { busy = Math.max(busy, t + 260); return; }
     e.preventDefault();
-    if (Math.abs(d) > 3 && fresh) go(at + dir);
+    if (Math.abs(d) <= 3 || !fresh || t < busy) return;
+    /* карусель: колёсико сначала листает все карточки и только потом слайды */
+    if (scenes[at].turnCard && scenes[at].turnCard(dir)) { busy = t + 420; return; }
+    go(at + dir);
   }, { passive: false });
   /* палец */
   let sy = null, sx = 0, used = false;
@@ -286,10 +289,13 @@ if (fan && deck) {
   const go = () => { if (!raf) raf = requestAnimationFrame(tick); };
   const speed = () => { if (!rolling) return 0; const t = (performance.now() - t0) / 1000, d = from - goal, k = vel + w * d; return (k - w * (d + k * t)) * Math.exp(-w * t); };
   const roll = (to, v, pull) => { from = pos; goal = to; vel = v; w = pull; t0 = performance.now(); rolling = true; go(); };
-  const hand = d => { const v = speed(); roll((rolling ? goal : Math.round(pos)) + Math.sign(d), v, 8); };
-  const show = (on, ms) => { a0 = away; a1 = on ? 0 : 1; at = performance.now(); aDur = ms; go(); };
+  let seen = 0; /* сколько карточек уже пролистано с начала */
+  const mark = d => { seen = Math.max(0, Math.min(own.length - 1, seen + d)); };
+  stage.turnCard = d => { if (d > 0 ? seen >= own.length - 1 : seen <= 0) return false; hand(d); return true; };
+  const hand = d => { mark(Math.sign(d)); const v = speed(); roll((rolling ? goal : Math.round(pos)) + Math.sign(d), v, 8); };
+  const show = (on, ms) => { a0 = away; a1 = on ? 0 : 1; at = performance.now() + (on && root.classList.contains("fx-w") ? 1450 : 0); aDur = ms; go(); };
   draw(); if (stage.classList.contains("on")) show(true, 1500);
-  addEventListener("scene", e => { const on = e.detail.el === stage; if (on || away < 1) show(on, on ? 1500 : 600); });
+  addEventListener("scene", e => { const on = e.detail.el === stage; if (on) { seen = e.detail.dir < 0 ? own.length - 1 : 0; rolling = false; pos = goal = was = seen; } if (on || away < 1) show(on, on ? 1500 : 600); });
   $(".next").onclick = () => hand(1); $(".prev").onclick = () => hand(-1);
 
   /* палец или мышь держит кольцо */
@@ -310,7 +316,7 @@ if (fan && deck) {
     const p = h.log[0], q = h.log[h.log.length - 1], dt = q[0] - p[0];
     let v = dt > 4 && e.timeStamp - q[0] < 70 ? (p[1] - q[1]) / (fan.offsetWidth * .92) / dt * 1000 : 0; v = Math.max(-16, Math.min(16, v));
     let to = Math.round(pos + v * .36); if (to === h.base && Math.abs(v) > .7) to += Math.sign(v);
-    const d = to - pos; roll(to, v, d * v > 0 ? Math.max(4.2, Math.min(12, v / d)) : 8);
+    mark(to - h.base); const d = to - pos; roll(to, v, d * v > 0 ? Math.max(4.2, Math.min(12, v / d)) : 8);
   };
   stage.addEventListener("touchstart", e => { if (e.touches.length > 1) return drop(e); grab(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp); }, { passive: true });
   stage.addEventListener("touchmove", e => { if (e.touches.length === 1) pull(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp); }, { passive: true });

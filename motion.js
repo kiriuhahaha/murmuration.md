@@ -1,5 +1,5 @@
 /* Движение страницы участников: цветные ленты и бегущие слова между экранами, фото прилетают шлейфом,
-   удар «−50%», плитки переворачиваются. Двигаются только transform и opacity, поэтому на телефоне это делает видеокарта.
+   «100%» режется до «−50%», плитки переворачиваются. Двигаются только transform и opacity, поэтому на телефоне это делает видеокарта.
    Если телефон не успевает, эффекты сами упрощаются. При системной настройке «меньше движения» файл ничего не делает. */
 (() => {
 "use strict";
@@ -13,38 +13,43 @@ const ro = () => root.lang === "ro";
 const add = (box, css, cls = "") => { const d = document.createElement("div"); d.className = cls; Object.assign(d.style, css); box.append(d); return d; };
 const back = add(document.body, {}, "fx back"), front = add(document.body, {}, "fx front-l");
 [back, front].forEach(x => x.setAttribute("aria-hidden", "true"));
-let lite = false, timers = [], run = 0, here = $(".scene.on");
+let lite = false, timers = [], here = $(".scene.on");
 const later = (f, ms) => timers.push(setTimeout(f, ms));
 
 /* ---------- между экранами ---------- */
+/* слова идут одной фразой сверху вниз, каждое один раз: новый человек успевает прочитать и понимает, о чём речь */
 const WORDS = {
-  events: [["Бег", "Пилатес", "Волейбол", "Воркаут"], ["Alergare", "Pilates", "Volei", "Workout"]],
-  join: [["Ты не один", "Начнём вместе", "Ты не один", "Начнём вместе"], ["Nu ești singur", "Începem împreună", "Nu ești singur", "Începem împreună"]]
+  events: [["Уже провели:", "Пробежку", "Пилатес", "Волейбол", "Воркаут"], ["Am făcut deja:", "Alergare", "Pilates", "Volei", "Workout"]],
+  join: [["Спорт проще,", "когда ты", "не один"], ["Sportul e mai ușor", "când nu ești", "singur"]]
 };
 const kind = (from, to, dir) => {
   if (hover && from.matches(".hero") && dir > 0) return "";          /* на компьютере здесь пролёт сквозь букву «О» */
-  const s = dir > 0 ? to : from;                                     /* назад тот же переход, только в другую сторону */
-  if (WORDS[s.id]) return "words";
-  return s.matches(".rest, .sale") ? "rows" : s.matches(".story, .faq") || s.matches(".pick, .hero + .scene") ? "cols" : "";
+  if (dir > 0 && WORDS[to.id]) return "words";
+  const s = dir > 0 ? to : from;                                     /* назад тот же переход, только в другую сторону и без слов */
+  return s.matches(".rest, .sale") || WORDS[s.id] ? "rows" : s.matches(".story, .faq, .hero + .scene") ? "cols" : "";
 };
+/* ленты только трёх главных цветов */
+const MAIN = ["lime", "orange", "blue"], pen = document.createElement("canvas").getContext("2d");
+let turn = 0;
 const bands = (type, to, dir) => {
-  const words = type === "words", n = words ? 4 : 5, cols = type === "cols", all = Object.keys(C).filter(k => k !== to.dataset.bg);
-  const list = Array.from({ length: n }, (_, i) => all[(i * 3 + 1) % all.length]);
-  const total = words ? 1150 : phone ? 780 : 880, step = words ? 45 : 32, text = words && (WORDS[to.id] || WORDS.events)[ro() ? 1 : 0];
-  list.forEach((c, i) => {
-    const size = 100 / n, a = cols ? "Y" : "X", sign = words && i % 2 ? -dir : dir;
+  const words = type === "words", text = words && WORDS[to.id][ro() ? 1 : 0], n = words ? text.length : 5, cols = type === "cols";
+  const total = words ? 2000 : phone ? 780 : 880, step = words ? 60 : 32, size = 100 / n, H = innerHeight / n, pad = phone ? 20 : innerWidth * .05; turn++;
+  front.style.zIndex = words ? 10 : "";
+  for (let i = 0; i < n; i++) {
+    const c = MAIN[(i + turn) % 3], a = cols ? "Y" : "X", sign = words && i % 2 ? -dir : dir;
     const b = add(front, cols ? { left: i * size + "%", width: size + .4 + "%", top: 0, height: "100%", background: C[c] }
       : { top: i * size + "%", height: size + .4 + "%", left: 0, width: "100%", background: C[c] }, "band");
     if (words) {
-      const t = add(b, { color: C[c === "navy" || c === "blue" ? "lime" : "navy"] }, "say-l"); t.textContent = (text[i] + "  ").repeat(6);
-      t.animate([{ transform: `translate3d(${sign > 0 ? -42 : -8}%,0,0)` }, { transform: `translate3d(${sign > 0 ? -8 : -42}%,0,0)` }], { duration: total + 260, easing: "linear", fill: "both" });
+      pen.font = '700 100px "Benzin"'; const w = pen.measureText(text[i].toUpperCase()).width / 100, px = Math.min(H * .7, (innerWidth - pad * 2) / w * .97);
+      const t = add(b, { color: c === "blue" ? C.lime : C.navy, fontSize: px + "px", left: pad + "px" }, "say-l"); t.textContent = text[i];
+      t.animate([{ transform: `translate3d(${-sign * 40}vw,0,0)`, easing: OUT }, { transform: "none", offset: .3 }, { transform: "none" }], { duration: total, delay: i * step, fill: "both" });
     }
     const at = v => `translate${a}(${v}%)`, d = (words ? i : Math.abs(i - 2)) * step;
-    b.animate([{ transform: at(-102 * sign), easing: OUT }, { transform: at(0), offset: words ? .3 : .42, easing: "linear" }, { transform: at(0), offset: words ? .66 : .6, easing: BOTH }, { transform: at(102 * sign) }],
+    b.animate([{ transform: at(-102 * sign), easing: OUT }, { transform: at(0), offset: words ? .2 : .42, easing: "linear" }, { transform: at(0), offset: words ? .78 : .6, easing: BOTH }, { transform: at(102 * sign) }],
       { duration: total, delay: d, fill: "both" });
-  });
-  later(() => front.replaceChildren(), total + step * n + 40);
-  return words ? 620 : phone ? 380 : 430;
+  }
+  later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 40);
+  return words ? 1560 : phone ? 380 : 430;
 };
 /* если первые переходы идут рывками, дальше обходимся без шлейфа из фото */
 const watch = () => {
@@ -55,7 +60,7 @@ const watch = () => {
 
 /* ---------- фото прилетает: за ним шлейф цветных карточек ---------- */
 const place = (el, s) => { let x = 0, y = -s.scrollTop, e = el; while (e && e !== s) { x += e.offsetLeft; y += e.offsetTop; e = e.offsetParent; } return { x, y, w: el.offsetWidth, h: el.offsetHeight }; };
-const PHOTO = [[".rest .pic", 1], [".who .duo img", -1], [".sale .deal img", 1], [".trace:not(.rest) .pic", -1]];
+const PHOTO = [[".rest .pic", 1], [".who .duo img", -1], [".sale .deal img", -1], [".trace:not(.rest) .pic", -1]];
 const fly = (s, wait) => {
   const p = PHOTO.find(q => s.matches(q[0].split(" ")[0]) && $(q[0], s)), img = p && $(p[0], s); if (!img || lite) return;
   const r = place(img, s); if (r.w < 40 || r.y > innerHeight || !img.complete || !img.naturalWidth) return;
@@ -68,35 +73,27 @@ const fly = (s, wait) => {
       { duration: dur, delay: wait + i * gap, easing: "cubic-bezier(.3,.1,.15,1)", fill: "both" });
   }
   const end = wait + (n - 1) * gap + dur, host = img.closest(".rise") || img;
-  host.animate([{ opacity: 0 }, { opacity: 0 }], { duration: end + 30 });
-  later(() => back.replaceChildren(), end + 60);
+  /* карточки убираем только когда настоящее фото уже видно, иначе оно моргнёт */
+  const cards = [...back.children];
+  host.animate([{ opacity: 0 }, { opacity: 0 }], { duration: end + 30 }).onfinish = () => requestAnimationFrame(() => requestAnimationFrame(() => cards.forEach(x => x.replaceWith())));
 };
 
-/* ---------- удар «−50%» ---------- */
-const burst = (x, y) => {
-  const n = lite ? 10 : phone ? 18 : 30, col = [C.navy, C.blue, C.orange, C.white];
-  for (let i = 0; i < n; i++) {
-    const a = i / n * 6.283 + Math.random() * .3, r = (.3 + Math.random() * .45) * Math.max(innerWidth, innerHeight) * (phone ? .7 : .6), w = 8 + Math.random() * 8, dx = Math.cos(a) * r, dy = Math.sin(a) * r * .7, z = Math.random() * 720 - 360;
-    const d = add(back, { left: x + "px", top: y + "px", width: w + "px", height: w * 3.6 + "px", background: col[i % 4], borderRadius: "3px" }, "card");
-    d.animate([{ transform: "translate3d(0,0,0) scale(.3)", opacity: 1 }, { transform: `translate3d(${dx}px,${dy}px,0) rotate(${z}deg)`, opacity: 1, offset: .5, easing: "cubic-bezier(.4,0,.8,.6)" }, { transform: `translate3d(${dx * 1.15}px,${dy + innerHeight * .4}px,0) rotate(${z * 1.8}deg)`, opacity: 0 }],
-      { duration: 1300 + Math.random() * 400, easing: "cubic-bezier(.1,.8,.3,1)", fill: "both" });
-  }
-};
+/* ---------- скидка: «100%» разрезается пополам, половины разъезжаются, из разреза выходит «−50%» ---------- */
 const slam = (s, wait) => {
-  const p = $(".pct", s); if (!p) return;
-  const t = $(".w>span", p) || p, end = "−50%", id = run, T = 620;
-  p.animate([{ opacity: 0 }, { opacity: 0 }], { duration: wait });
-  later(() => {
-    const t0 = performance.now();
-    const roll = now => { if (id !== run) { t.textContent = end; return; } const k = Math.min(1, (now - t0) / T); t.textContent = "−" + Math.round(50 * (1 - Math.pow(1 - k, 2))) + "%"; if (k < 1) requestAnimationFrame(roll); else t.textContent = end; };
-    requestAnimationFrame(roll);
-    p.animate([{ transform: "scale(.55)", easing: OUT }, { transform: "scale(1.16)", offset: .62, easing: IN }, { transform: "scale(.97)", offset: .8, easing: "ease-out" }, { transform: "none" }], { duration: T + 230, fill: "backwards" });
-    later(() => {
-      const q = place(p, s); burst(q.x + Math.min(q.w, innerWidth * .8) / 2, q.y + q.h / 2);
-      s.animate([{ transform: "none" }, { transform: "translate3d(0,9px,0)" }, { transform: "translate3d(0,-5px,0)" }, { transform: "translate3d(0,2px,0)" }, { transform: "none" }], { duration: 340 });
-      later(() => back.replaceChildren(), 1800);
-    }, T + 70);
-  }, wait);
+  const p = $(".pct", s), t = p && $(".w>span", p); if (!t) return;
+  const box = add(p, {}, "halves"), parts = [0, 1].map(i => { const d = add(box, {}, "half h" + i); d.textContent = "100%"; return d; }), line = add(box, {}, "knife");
+  box.setAttribute("aria-hidden", "true");
+  const cutAt = wait + 780, far = innerWidth * 1.1;
+  box.animate([{ opacity: 0 }, { opacity: 0 }], { duration: wait });
+  parts.forEach((d, i) => {
+    const z = i ? 1 : -1;
+    d.animate([{ transform: "translate3d(0,24%,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380, delay: wait, easing: OUT, fill: "backwards" });
+    d.animate([{ transform: "none", easing: OUT }, { transform: `translate3d(${z * 5}%,${z * 5}%,0)`, offset: .3, easing: IN }, { transform: `translate3d(${z * far}px,${z * 5}%,0)` }], { duration: 760, delay: cutAt, fill: "forwards" });
+  });
+  line.animate([{ transform: "scaleX(0)", transformOrigin: "0 50%", easing: BOTH }, { transform: "scaleX(1)", transformOrigin: "0 50%", offset: .5 }, { transform: "scaleX(1)", transformOrigin: "100% 50%", offset: .51, easing: BOTH }, { transform: "scaleX(0)", transformOrigin: "100% 50%" }], { duration: 520, delay: cutAt - 220, fill: "both" });
+  t.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(0)" }], { duration: cutAt + 470 });
+  t.animate([{ transform: "scaleY(0)", easing: OUT }, { transform: "none" }], { duration: 700, delay: cutAt + 470 });
+  later(() => box.replaceWith(), cutAt + 1200);
 };
 
 /* ---------- плитки ---------- */
@@ -112,10 +109,6 @@ setInterval(() => {
   $$(".hero .giant .ch").forEach((x, i) => x.animate([{ translate: "0 0", easing: "cubic-bezier(.2,.6,.4,1)" }, { translate: "0 -13%", offset: .45, easing: "cubic-bezier(.6,0,.8,.4)" }, { translate: "0 0", offset: .8 }, { translate: "0 0" }], { duration: 620, delay: i * 60 }));
   if (crew) { crew.style.transformOrigin = "50% 100%"; crew.animate([{ scale: "1 1", easing: "ease-out" }, { scale: "1 1.045", easing: "ease-in" }, { scale: "1 .99" }, { scale: "1 1" }], { duration: 640, delay: 200 }); }
 }, 5200);
-
-/* ---------- боли зачёркиваются, когда появляется ответ ---------- */
-const wrap = () => $$(".pick button").forEach(b => { if (!$(".x", b)) { const s = document.createElement("span"); s.className = "x"; s.append(...b.childNodes); b.append(s); } });
-wrap(); addEventListener("mm-text", wrap);
 
 /* ---------- фото резидента меняется полосами ---------- */
 addEventListener("mm-photo", e => {
@@ -141,8 +134,8 @@ if (hover) $$(".btn").forEach(b => {
 /* ---------- включение ---------- */
 let wait = 0, seen = 0;
 addEventListener("scene-go", e => {
-  const { from, to, dir } = e.detail; run++;
-  timers.forEach(clearTimeout); timers = []; front.replaceChildren(); back.replaceChildren(); root.classList.remove("fx-on", "fx-w");
+  const { from, to, dir } = e.detail;
+  timers.forEach(clearTimeout); timers = []; front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w");
   const k = dir ? kind(from, to, dir) : "";
   wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, to, dir); if (seen++ < 2) watch(); }
 });
