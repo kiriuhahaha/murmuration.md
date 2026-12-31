@@ -235,21 +235,37 @@ if (fan && deck) {
     a += d; paint();
   };
   const run = () => { clearTimeout(timer); if (auto) timer = setTimeout(() => { if (scenes[at] === stage && auto) { turn(1); run(); } }, 2800); };
-  const hand = d => { auto = false; turn(d); };
+  let busy = 0; /* одно движение = ровно одна картинка, пока она едет, новые нажатия не копятся */
+  const hand = d => {
+    auto = false; clearTimeout(timer);
+    if (!d || performance.now() < busy) return;
+    busy = performance.now() + 480; fan.style.setProperty("--spin", ".6s"); turn(Math.sign(d));
+  };
   paint();
   addEventListener("scene", e => {
     clearTimeout(timer); if (e.detail.el !== stage) return;
     label(); auto = true; fan.style.setProperty("--spin", "1.7s"); setTimeout(() => fan.style.setProperty("--spin", ".9s"), 1700); run();
   });
   $(".next").onclick = () => hand(1); $(".prev").onclick = () => hand(-1);
-  fan.addEventListener("click", e => { if (e.target.closest("video")) return; auto = false; if (!e.target.closest("button")) turn(e.clientX < innerWidth / 2 ? -1 : 1); }); /* слева крутится против часовой, справа по часовой */
+  fan.addEventListener("click", e => { if (e.target.closest("video")) return; auto = false; if (!e.target.closest("button")) hand(e.clientX < innerWidth / 2 ? -1 : 1); }); /* слева крутится против часовой, справа по часовой */
   /* кольцо крутится прямо за пальцем */
-  stage.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; moved = 0; }, { passive: true });
+  let y0 = 0, side = false;
+  const drop = d => { fan.classList.remove("drag"); fan.style.setProperty("--a", a); if (x0 !== null && side) hand(d); x0 = null; side = false; };
+  stage.addEventListener("touchstart", e => { if (e.touches.length > 1) { drop(0); return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; moved = 0; side = false; }, { passive: true });
   stage.addEventListener("touchmove", e => {
     if (x0 === null) return; moved = x0 - e.touches[0].clientX;
-    if (Math.abs(moved) > 12) { auto = false; fan.classList.add("drag"); fan.style.setProperty("--a", (a + moved / (innerWidth * .42)).toFixed(3)); }
+    if (!side && Math.abs(moved) > 12 && Math.abs(moved) > Math.abs(e.touches[0].clientY - y0)) { side = true; auto = false; }
+    if (side) { fan.classList.add("drag"); fan.style.setProperty("--a", (a + Math.max(-1, Math.min(1, moved / (innerWidth * .6)))).toFixed(3)); }
   }, { passive: true });
-  stage.addEventListener("touchend", () => { fan.classList.remove("drag"); if (x0 !== null && Math.abs(moved) > 12) { const d = Math.round(moved / (innerWidth * .42)); hand(d || (Math.abs(moved) > 40 ? Math.sign(moved) : 0)); } x0 = null; }, { passive: true });
+  stage.addEventListener("touchend", () => drop(Math.abs(moved) > 40 ? Math.sign(moved) : 0), { passive: true });
+  stage.addEventListener("touchcancel", () => drop(0), { passive: true });
+  /* тачпад: один жест вбок = одна картинка, хвост инерции не считается */
+  let tail = 0;
+  stage.addEventListener("wheel", e => {
+    if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
+    e.preventDefault(); const t = performance.now(), fresh = t - tail > 160; tail = t;
+    if (fresh && Math.abs(e.deltaX) > 1) hand(e.deltaX);
+  }, { passive: false });
 }
 
 /* ---------- отклик на курсор, палец и наклон телефона ---------- */
