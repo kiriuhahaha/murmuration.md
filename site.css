@@ -105,9 +105,9 @@ b{font-weight:600}.lime{color:var(--lime)}
 
 /* боли: одна строка в фокусе, ответ под ней */
 .pick{margin-top:26px;display:grid;gap:6px}
-.pick button{display:block;width:100%;text-align:left;font:700 25px/1.08 "Benzin",sans-serif;padding:7px 0;transition:color .35s,opacity .35s;opacity:.38}
+.pick button{display:block;width:100%;text-align:left;font:700 25px/1.08 "Benzin",sans-serif;padding:7px 0;transition:color .5s,opacity .5s;opacity:.38}
 .pick .on button{color:var(--lime);opacity:1}
-.pick p{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .5s var(--ease),opacity .35s;font-size:18px}
+.pick p{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .75s var(--ease),opacity .55s;font-size:18px}
 .pick p>span{overflow:hidden;min-height:0;display:block}.pick .on p>span{padding-bottom:10px}
 .pick .on p{grid-template-rows:1fr;opacity:1}
 html:not(.deck) .pick button,html:not(.deck) .pick p{opacity:1;grid-template-rows:1fr}
