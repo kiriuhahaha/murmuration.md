@@ -210,17 +210,18 @@ if (deck) {
 }
 
 /* боли и истории переключаются сами, пока экран открыт; нажатие выбирает вручную */
-const cycle = (box, items, ms, paint) => {
+/* extra: сколько добавить первому пункту при входе на экран, пока человек читает ещё и заголовок */
+const cycle = (box, items, ms, paint, extra = 0) => {
   let i = 0, timer = 0, auto = true;
-  const set = k => { i = (k + items.length) % items.length; paint(i); clearTimeout(timer); if (auto && box.closest(".scene.on")) timer = setTimeout(() => set(i + 1), ms); };
-  addEventListener("scene", e => { clearTimeout(timer); if (e.detail.el.contains(box)) { auto = true; set(0); } });
-  if (box.closest(".scene.on")) set(0); else paint(0);
+  const set = (k, more = 0) => { i = (k + items.length) % items.length; paint(i); clearTimeout(timer); if (auto && box.closest(".scene.on")) timer = setTimeout(() => set(i + 1), ms + more); };
+  addEventListener("scene", e => { clearTimeout(timer); if (e.detail.el.contains(box)) { auto = true; set(0, extra); } });
+  if (box.closest(".scene.on")) set(0, extra); else paint(0);
   return { pick: k => { auto = false; set(k); }, step: d => { auto = false; set(i + d); return i; } };
 };
 if (deck) {
   const pick = $(".pick");
   if (pick) {
-    const li = [...pick.children], c = cycle(pick, li, +pick.dataset.auto, k => li.forEach((x, n) => { x.classList.toggle("on", n === k); $("button", x).setAttribute("aria-expanded", n === k); }));
+    const li = [...pick.children], c = cycle(pick, li, +pick.dataset.auto, k => li.forEach((x, n) => { x.classList.toggle("on", n === k); $("button", x).setAttribute("aria-expanded", n === k); }), 6000);
     li.forEach((x, n) => $("button", x).addEventListener("click", () => c.pick(n)));
   }
   const tales = $(".tales");
