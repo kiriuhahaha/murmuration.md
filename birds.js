@@ -7,8 +7,9 @@ const TOUCH = !matchMedia("(hover:hover) and (pointer:fine)").matches, DECK = do
 const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
 cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
 document.body.insertBefore(cv, document.querySelector("main"));
+const CALM = document.body.matches(".p2");
 const N = "#13162c", B = "#0635FF", L = "#D9FF0B", O = "#FC6728", F = "#F7F8FF";
-const COL = { dark: [F, F, B, F, L, O], blue: [F, F, F, L, F, F], light: [B, N, B, O, B, N], lime: [N, N, B, N, N, B], orange: [N, F, L, F, N, L] };
+const COL = { dark: [F, O, B, F, L, O], blue: [F, O, F, L, O, F], light: [B, O, N, B, O, N], lime: [N, O, B, N, O, B], orange: [N, F, L, F, N, L] }; /* на оранжевом фоне оранжевых не видно */
 const ALPHA = { dark: .34, blue: .42, light: .25, lime: .22, orange: .38 };
 const FRAMES = 10, SIZE = 96, SOFT = [1.4, 2.8, 4.6]; /* близкие, средние, дальние */
 const birds = [];
@@ -57,7 +58,7 @@ const resize = () => {
   cv.width = W * dpr; cv.height = H * dpr;
   if (same) return;
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
-  const small = W < 700, n = Math.round((small ? 26 : Math.min(58, W * H / 23000)) * (weak ? .75 : 1));
+  const small = W < 700, n = Math.round((small ? 26 : Math.min(58, W * H / 23000)) * (weak ? .75 : 1) * (CALM ? .6 : 1)); /* у партнёров спокойнее: птиц меньше, летят медленнее */
   LEN = small ? 280 : Math.min(620, W * .4); WID = small ? 105 : Math.min(190, H * .2);
   AX = W * .5; AY = H * .3; w1 = (small ? 46 : 74) / AX; w2 = w1 * 1.62;
   birds.length = 0; slots(n).forEach((s, i) => birds.push(make(s, i)));
@@ -67,7 +68,7 @@ const name = el => el.dataset.bg === "lime" ? "lime" : el.dataset.tone;
 let tone = first ? name(first) : "dark";
 
 const step = dt => {
-  time += dt * .0167;
+  time += dt * .0167 * (CALM ? .75 : 1);
   lx += (px - lx) * .02 * dt; ly += (py - ly) * .02 * dt;
   /* вся стая идёт одной дорогой: кто дальше от вожака, проходит её чуть позже. Поэтому стая гнётся, но не рассыпается */
   const wide = 1 + .22 * Math.sin(time * .31), lag = LEN / (w1 * AX);
@@ -87,7 +88,7 @@ const draw = () => {
   for (let d = 2; d >= 0; d--) for (const b of birds) {
     if (b.depth !== d) continue;
     const fr = Math.round((.5 + .5 * Math.sin(b.f)) * (FRAMES - 1)), s = b.r / .38, sh = (3 - d) * 7, c = Math.cos(b.a) * dpr, q = Math.sin(b.a) * dpr;
-    ctx.globalAlpha = al * [1, .8, .6][d];
+    ctx.globalAlpha = al * [1, .8, .6][d] * (cols[b.ci] === O ? 1.7 : 1); /* на синем оранжевый иначе сереет */
     ctx.setTransform(c, q, -q, c, (b.x + lx * sh) * dpr, (b.y + ly * sh) * dpr);
     ctx.drawImage(sheet(cols[b.ci], d), fr * SIZE, 0, SIZE, SIZE, -s / 2, -s / 2, s, s);
   }
@@ -104,11 +105,12 @@ document.addEventListener("visibilitychange", run);
 addEventListener("resize", resize);
 /* при смене экрана стая на миг тает и появляется в цветах нового блока */
 addEventListener("scene", e => {
-  const next = name(e.detail.el); if (!e.detail.dir) { tone = next; return; }
+  const next = name(e.detail.el); if (CALM) e.detail.el.prepend(cv); if (!e.detail.dir) { tone = next; return; }
   cv.classList.add("away"); if (TOUCH) hold = performance.now() + 620;
   setTimeout(() => { tone = next; cv.classList.remove("away"); }, TOUCH ? 640 : 380);
 });
 if (!TOUCH) addEventListener("pointermove", e => { px = e.clientX / W - .5; py = e.clientY / H - .5; }, { passive: true });
 if (!DECK) addEventListener("scroll", () => { for (const s of document.querySelectorAll(".scene")) { const r = s.getBoundingClientRect(); if (r.top < H / 2 && r.bottom > H / 2) tone = name(s); } }, { passive: true });
+if (CALM && first && DECK) first.prepend(cv); /* экраны партнёров непрозрачные: стая живёт внутри текущего экрана, под текстом */
 resize(); run();
 })();

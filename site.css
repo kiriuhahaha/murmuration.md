@@ -582,3 +582,8 @@ html:not(.deck) .flip{display:none}
 @media(max-width:339px){.fnote p{font-size:13px}}
 @media(min-width:340px) and (max-width:384px){.p2 .top{gap:9px;padding-left:16px;padding-right:16px}.p2 .top a.lnk{font-size:14px}.p2 .brand{font-size:10.5px;gap:6px}}
 @media(min-width:340px) and (max-width:759px) and (min-height:641px) and (max-height:740px){.forms{margin-top:14px}.forms li{padding:8px 0 9px}.forms h3{font-size:26px}.forms li p{font-size:15px;margin-top:2px}}
+.p2 .scene>.sky{position:absolute;z-index:1;margin:0;max-width:none}
+@media(min-width:760px) and (max-height:700px){.rest h2{font-size:min(4.3vw,8vh)}.rest .say{font-size:17px;margin-top:14px}}
+@media(max-width:759px) and (max-height:680px){.trace.rest .pic{height:21vh}.trace.rest .say{margin-top:11px}}
+@media(max-width:339px){.trace.rest .pic{height:17vh}}
+@media(max-width:759px) and (min-height:681px){.trace.rest .pic{height:28vh}}
