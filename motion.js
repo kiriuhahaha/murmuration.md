@@ -26,6 +26,13 @@ const WORDS = {
   join: [["Спорт проще,", "когда ты", "не один"], ["Sportul e mai ușor", "când nu ești", "singur"]]
 };
 const key = s => WORDS[s.id] ? s.id : s.matches(".trend") ? "trend" : "";
+/* здесь слово рассыпается в стаю птиц и собирается в следующее (flock.js) */
+const swarm = (from, to, dir) => {
+  const s = dir > 0 ? to : from; if (lite || !window.MMFlock || !(s.matches(".hero + .scene:not(.p2 *)") || s.id === "join" || s.id === "contact")) return 0;
+  const head = x => $(".giant", x) || $("h2", x), w = key(s), r = MMFlock.go({ from, to, a: head(from), c: head(to), words: w ? WORDS[w][ro() ? 1 : 0] : null, dir, tone: s.dataset.bg, box: front });
+  if (r) { front.style.zIndex = 10; root.style.setProperty("--sw", r.open / 1000 + "s"); later(() => { front.replaceChildren(); front.style.zIndex = ""; }, r.end + 80); }
+  return r ? r.open : 0;
+};
 const kind = (from, to, dir) => {
   if (P2) { const s = dir > 0 ? to : from; return key(s) ? "words" : s.matches(".crowd, .trend, [data-bg=orange]") ? "zip" : "rows"; }
   const s = dir > 0 ? to : from;                                     /* назад играет тот же самый переход, только в обратную сторону */
@@ -143,10 +150,11 @@ if (hover && !P2) $$(".btn").forEach(b => {
 });
 
 /* ---------- включение ---------- */
-let wait = 0, seen = 0;
+let wait = 0, seen = 0, flown = false;
 addEventListener("scene-go", e => {
   const { from, to, dir } = e.detail;
-  timers.forEach(clearTimeout); timers = []; front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w");
+  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s");
+  const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
   wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, dir > 0 ? to : from, dir); if (seen++ < 2) watch(); }
 });
@@ -154,7 +162,7 @@ addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
   if (next) $$("img[loading=lazy]", next).forEach(i => { i.loading = "eager"; });
   if (P2) return;
-  fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
+  fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });
 if (here === hero && !P2) land(0);
 const first = here && here.nextElementSibling; if (first) $$("img[loading=lazy]", first).forEach(i => { i.loading = "eager"; });

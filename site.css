@@ -663,3 +663,10 @@ html:not(.deck) .flip{display:none}
 @media(min-width:760px){.deck .fan-s .fan{margin-bottom:76px}}
 /* дата у «−50%»: без планки, буквы выходят снизу (motion.js) */
 .deck .sale .till .w{clip-path:inset(-12% -4% -16%)}.deck .sale .till .w::after{display:none}.deck .on .till .w>span{opacity:1;animation:none}.till .lt{display:inline-block;white-space:pre}
+/* слово рассыпается в стаю птиц (flock.js): --sw = когда открывается новый экран */
+.fx .swarm,.fx .wall,.fx .sharp{position:absolute;inset:0;width:100%;height:100%}
+.deck.fx-s .bg i.on{transition:opacity .06s .34s}
+.deck.fx-s .on .rise{transition-delay:calc(var(--sw) + var(--n,0)*60ms)}.deck.fx-s .on .cut,.deck.fx-s .on .view{transition-delay:var(--sw)}
+.deck.fx-s .on h2 .w>span{opacity:1;animation:none}.deck.fx-s .on h2 .w::after{display:none}
+.deck.fx-s .hero.gone h1{transform:none;opacity:0;transition:opacity .22s}.deck.fx-s .gone .w>span{animation-duration:.2s}
+.deck.fx-s .p2 .scene.on{animation:swap .01s linear .4s both}
