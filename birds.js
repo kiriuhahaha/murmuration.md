@@ -1,4 +1,4 @@
-/* Стая стрижей на фоне: крупнее, мягче, за текстом и фото. Просто летит, внимания не требует.
+/* Одна сплочённая стая стрижей на фоне, за текстом и фото. Летит общей дугой, внимания не требует.
    Каждая птица заранее нарисована с размытием, поэтому на телефоне это почти ничего не стоит. */
 (() => {
 "use strict";
@@ -8,8 +8,8 @@ const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
 cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
 document.body.insertBefore(cv, document.querySelector("main"));
 const N = "#13162c", B = "#0635FF", L = "#D9FF0B", O = "#FC6728", F = "#F7F8FF";
-const COL = { dark: [F, F, B, F, L, O], blue: [F, F, F, L, F, F], light: [B, N, B, O, B, N], lime: [N, N, B, N, N, B], orange: [N, F, N, F, N, F] };
-const ALPHA = { dark: .42, blue: .5, light: .3, lime: .26, orange: .42 };
+const COL = { dark: [F, F, B, F, L, O], blue: [F, F, F, L, F, F], light: [B, N, B, O, B, N], lime: [N, N, B, N, N, B], orange: [N, F, L, F, N, L] };
+const ALPHA = { dark: .34, blue: .42, light: .25, lime: .22, orange: .38 };
 const FRAMES = 10, SIZE = 96, SOFT = [1.4, 2.8, 4.6]; /* близкие, средние, дальние */
 const birds = [];
 let W = 0, H = 0, dpr = 1, time = 0, last = 0, raf = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0;
@@ -32,10 +32,24 @@ const sheet = (col, soft) => cache[col + soft] || (cache[col + soft] = (() => {
   return s;
 })());
 
-const make = i => {
-  const depth = i % 5 < 1 ? 0 : i % 5 < 3 ? 1 : 2, small = W < 700, a = Math.random() * 6.28;
-  return { x: Math.random() * W, y: Math.random() * H, vx: 1, vy: 0, a, depth, r: (small ? [20, 15, 11] : [23, 16, 11])[depth] * (.85 + Math.random() * .4),
-    v: [1.25, 1, .75][depth] * (.85 + Math.random() * .3), f: Math.random() * 6.28, g: Math.random() * 6.28, ci: i % 6, k: Math.random() };
+/* место птицы в стае: u вдоль курса (0 впереди), v поперёк; между собой не слипаются */
+let LEN = 1, WID = 1, AX = 1, AY = 1, w1 = .1, w2 = .1;
+const slots = n => {
+  const p = [];
+  for (let i = 0; i < n; i++) {
+    let best = null, bd = -1;
+    for (let k = 0; k < 14; k++) {
+      const u = Math.random(), v = (Math.random() * 2 - 1) * Math.pow(Math.sin(Math.PI * (.1 + u * .84)), .7);
+      let d = 9; for (const q of p) d = Math.min(d, Math.hypot((u - q.u) * LEN, (v - q.v) * WID) / 100);
+      if (d > bd) { bd = d; best = { u, v }; }
+    }
+    p.push(best);
+  }
+  return p;
+};
+const make = (s, i) => {
+  const depth = i % 5 < 2 ? 0 : i % 5 < 4 ? 1 : 2, small = W < 700;
+  return { u: s.u, v: s.v, x: 0, y: 0, a: 0, depth, r: (small ? [25, 20, 15] : [34, 27, 20])[depth] * (.9 + Math.random() * .25), f: Math.random() * 6.28, g: s.u * 3 + Math.random(), ci: i % 6, k: Math.random() * 6.28 };
 };
 const resize = () => {
   const same = innerWidth === W && birds.length;
@@ -43,7 +57,10 @@ const resize = () => {
   cv.width = W * dpr; cv.height = H * dpr;
   if (same) return;
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3;
-  birds.length = 0; const n = Math.round((W < 700 ? 24 : Math.min(84, W * H / 17000)) * (weak ? .7 : 1)); for (let i = 0; i < n; i++) birds.push(make(i));
+  const small = W < 700, n = Math.round((small ? 26 : Math.min(58, W * H / 23000)) * (weak ? .75 : 1));
+  LEN = small ? 280 : Math.min(620, W * .4); WID = small ? 105 : Math.min(190, H * .2);
+  AX = W * .5; AY = H * .3; w1 = (small ? 46 : 74) / AX; w2 = w1 * 1.62;
+  birds.length = 0; slots(n).forEach((s, i) => birds.push(make(s, i)));
 };
 const first = document.querySelector(".scene.on") || document.querySelector(".scene");
 const name = el => el.dataset.bg === "lime" ? "lime" : el.dataset.tone;
@@ -52,16 +69,15 @@ let tone = first ? name(first) : "dark";
 const step = dt => {
   time += dt * .0167;
   lx += (px - lx) * .02 * dt; ly += (py - ly) * .02 * dt;
-  /* две волны ведут стаю по широкой дуге, рядом птицы держат общий курс */
-  const wind = Math.sin(time * .11) * .55 + Math.sin(time * .047 + 2) * .35;
+  /* вся стая идёт одной дорогой: кто дальше от вожака, проходит её чуть позже. Поэтому стая гнётся, но не рассыпается */
+  const wide = 1 + .22 * Math.sin(time * .31), lag = LEN / (w1 * AX);
   for (const b of birds) {
-    const want = wind + Math.sin(b.x * .0032 + time * .22 + b.k) * .5 + Math.cos(b.y * .0041 - time * .17) * .4;
-    let d = want - b.a; d = Math.atan2(Math.sin(d), Math.cos(d));
-    b.a += d * .012 * dt; b.bank = d;
-    b.x += Math.cos(b.a) * b.v * dt; b.y += Math.sin(b.a) * b.v * dt;
-    const m = b.r * 2.2; if (b.x > W + m) { b.x = -m; b.y = Math.random() * H; } else if (b.x < -m) b.x = W + m;
-    if (b.y > H + m) b.y = -m; else if (b.y < -m) b.y = H + m;
-    /* несколько взмахов, потом планирует */
+    const t = time - b.u * lag, sx = Math.sin(t * w1), cx = Math.cos(t * w1), sy = Math.sin(t * w2 + .6), cy = Math.cos(t * w2 + .6);
+    const dx = AX * w1 * cx, dy = AY * w2 * cy, l = Math.hypot(dx, dy) || 1, o = b.v * WID * wide + Math.sin(time * .9 + b.k) * 5;
+    /* на повороте стая ложится в вираж */
+    const a = Math.atan2(dy, dx + (dx < 0 ? -8 : 8)), z = Math.min(1, l / 30);
+    b.x = W * .5 + AX * sx - dy / l * o * z; b.y = H * .46 + AY * sy + dx / l * o * z - (1 - z) * o * .4;
+    b.a += Math.atan2(Math.sin(a - b.a), Math.cos(a - b.a)) * Math.min(1, .07 * dt);
     b.g += .012 * dt; b.f += (Math.sin(b.g) > -.1 ? .2 : .02) * dt;
   }
 };

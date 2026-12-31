@@ -45,13 +45,21 @@ if (ribbon) {
 
 /* ---------- видео ---------- */
 /* ролики с мероприятий грузятся только по нажатию */
+const shut = () => { const o = $(".vbox"); if (!o) return; $("video", o).pause(); o.classList.remove("in"); setTimeout(() => o.remove(), 260); };
 $$("[data-video]").forEach(b => b.addEventListener("click", e => {
-  e.stopPropagation();
-  const v = document.createElement("video");
-  Object.assign(v, { src: b.dataset.video, controls: true, playsInline: true, autoplay: true });
-  $$("video[controls]").forEach(x => x.pause());
-  b.parentNode.append(v); b.hidden = true; v.focus();
+  e.stopPropagation(); if ($(".vbox")) return;
+  const o = document.createElement("div"), v = document.createElement("video"), x = document.createElement("button"), pic = $("img", b.parentNode);
+  o.className = "vbox"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true");
+  Object.assign(v, { src: b.dataset.video, poster: pic ? pic.src : "", controls: true, playsInline: true, preload: "auto" });
+  Object.assign(x, { type: "button", className: "vx", innerHTML: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>' }); x.setAttribute("aria-label", "Закрыть / Închide");
+  o.append(v, x); document.body.append(o); o.offsetWidth; o.classList.add("in");
+  /* если браузер не даёт запустить со звуком, начинаем без него */
+  const go = v.play(); if (go) go.catch(() => { v.muted = true; v.play().catch(() => {}); });
+  ["wheel", "touchstart", "touchmove", "touchend"].forEach(t => o.addEventListener(t, k => k.stopPropagation(), { passive: true }));
+  o.addEventListener("click", k => { k.stopPropagation(); if (k.target !== v) shut(); });
+  v.addEventListener("ended", shut); x.focus();
 }));
+addEventListener("keydown", e => { if (!$(".vbox")) return; if (e.key === "Escape") shut(); if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopImmediatePropagation(); }, true);
 
 /* ---------- RU / RO ---------- */
 const nodes = $$("[data-ro]"), titles = { ru: document.title, ro: document.documentElement.dataset.titleRo };
@@ -182,7 +190,7 @@ const cycle = (box, items, ms, paint) => {
   const set = k => { i = (k + items.length) % items.length; paint(i); clearTimeout(timer); if (auto && box.closest(".scene.on")) timer = setTimeout(() => set(i + 1), ms); };
   addEventListener("scene", e => { clearTimeout(timer); if (e.detail.el.contains(box)) { auto = true; set(0); } });
   if (box.closest(".scene.on")) set(0); else paint(0);
-  return { pick: k => { auto = false; set(k); }, next: () => set(i + 1) };
+  return { pick: k => { auto = false; set(k); }, step: d => { auto = false; set(i + d); return i; } };
 };
 if (deck) {
   const pick = $(".pick");
@@ -195,8 +203,14 @@ if (deck) {
     const li = [...tales.children], bars = $(".bars"), view = $$(".view picture");
     bars.innerHTML = li.map((x, n) => `<button type="button" aria-label="${n + 1}"><i></i></button>`).join("");
     const b = [...bars.children], c = cycle(tales, li, 5600, k => { li.forEach((x, n) => x.classList.toggle("on", n === k)); view.forEach((x, n) => x.classList.toggle("on", n === k)); b.forEach((x, n) => { x.className = n < k ? "done" : ""; if (n === k) { x.offsetWidth; x.className = "now"; } }); });
+    const step = d => { b[c.step(d)].className = "done"; }, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
     b.forEach((x, n) => x.addEventListener("click", () => { c.pick(n); b[n].className = "done"; }));
-    tales.addEventListener("click", c.next);
+    $(".flip .back").onclick = () => step(-1); $(".flip .fwd").onclick = () => step(1);
+    /* смахнуть вбок или нажать на левую либо правую половину фото */
+    let x0 = null, y0 = 0, slid = 0;
+    box.addEventListener("touchstart", e => { x0 = e.touches.length > 1 ? null : e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
+    box.addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { slid = performance.now(); step(dx < 0 ? 1 : -1); } }, { passive: true });
+    $(".view").addEventListener("click", e => { if (!e.target.closest("button") && performance.now() - slid > 400) step(half(e)); });
   }
 }
 
@@ -228,7 +242,7 @@ if (fan && deck) {
     label(); auto = true; fan.style.setProperty("--spin", "1.7s"); setTimeout(() => fan.style.setProperty("--spin", ".9s"), 1700); run();
   });
   $(".next").onclick = () => hand(1); $(".prev").onclick = () => hand(-1);
-  fan.addEventListener("click", e => { if (e.target.closest("video")) return; auto = false; if (!e.target.closest("button")) turn(1); });
+  fan.addEventListener("click", e => { if (e.target.closest("video")) return; auto = false; if (!e.target.closest("button")) turn(e.clientX < innerWidth / 2 ? -1 : 1); }); /* слева крутится против часовой, справа по часовой */
   /* кольцо крутится прямо за пальцем */
   stage.addEventListener("touchstart", e => { x0 = e.touches[0].clientX; moved = 0; }, { passive: true });
   stage.addEventListener("touchmove", e => {
@@ -257,28 +271,32 @@ const letters = () => {
 if (deck) {
   let px = -1e4, py = -1e4, tx = 0, ty = 0, x = 0, y = 0, live = false, box = [], quiet = 0;
   const measure = () => {
-    box = $$(".on .giant .ch").map(el => { el.style.transform = ""; const r = el.getBoundingClientRect(); return { el, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, v: 0, s: 0 }; });
+    box = $$(".on .giant .ch").map(el => { el.style.transform = ""; const r = el.getBoundingClientRect(); return { el, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, s: 0 }; });
   };
   const step = () => {
     let move = 0;
     x += (tx - x) * .09; y += (ty - y) * .09;
     const c = $(".on .cut picture img") || $(".on .cut img");
     if (c) c.style.transform = `translate3d(${(-x * 26).toFixed(1)}px,${(-y * 12 + 6).toFixed(1)}px,0)`;
-    /* пружина: буква рядом с пальцем вытягивается вверх и возвращается */
+    /* буквы под курсором плавно приподнимаются, без рывков и искажений */
     box.forEach(b => {
-      const d = Math.hypot(b.x - px, (b.y - py) * .7), want = Math.max(0, 1 - d / (b.h * 1.5));
-      b.v = (b.v + (want - b.s) * .16) * .78; b.s += b.v; move += Math.abs(b.v) + Math.abs(want - b.s);
-      b.el.style.transform = `translate3d(0,${(-b.s * 4).toFixed(1)}%,0) scale(${(1 - b.s * .06).toFixed(3)},${(1 + b.s * .15).toFixed(3)}) skewX(${((b.x - px) / b.h * b.s * -9).toFixed(1)}deg)`;
+      const d = Math.hypot(b.x - px, (b.y - py) * .7), k = Math.max(0, 1 - d / (b.h * 1.6)), want = k * k * (3 - 2 * k);
+      b.s += (want - b.s) * .075; move += Math.abs(want - b.s);
+      b.el.style.transform = `translate3d(0,${(-b.s * 7).toFixed(2)}%,0)`;
     });
     if (move + Math.abs(tx - x) + Math.abs(ty - y) > .01 && !document.hidden) { requestAnimationFrame(step); } else live = false;
   };
   const wake = () => { if (!live) { live = true; requestAnimationFrame(step); } };
-  const point = e => { px = e.clientX; py = e.clientY; if (e.pointerType === "mouse") { tx = px / innerWidth - .5; ty = py / innerHeight - .5; } wake(); };
+  const point = e => { if (e.pointerType === "mouse") { px = e.clientX; py = e.clientY; tx = px / innerWidth - .5; ty = py / innerHeight - .5; } wake(); };
   const away = () => { px = py = -1e4; wake(); };
   addEventListener("pointermove", point, { passive: true });
-  addEventListener("pointerdown", point, { passive: true });
-  addEventListener("pointerup", e => { if (e.pointerType !== "mouse") setTimeout(away, 160); }, { passive: true });
-  addEventListener("pointercancel", () => setTimeout(away, 160), { passive: true });
+  /* нажатие: от буквы под пальцем по слову расходится мягкая волна */
+  let wave = 0;
+  addEventListener("click", e => {
+    const g = e.target.closest(".giant"), t = performance.now(); if (!g || t < wave) return;
+    const l = $$(".ch", g), far = l.map(el => { const q = el.getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - e.clientX, q.top + q.height / 2 - e.clientY); }), n = far.indexOf(Math.min(...far));
+    wave = t + 700; l.forEach((el, k) => { if (el.animate) el.animate({ translate: ["0 0", "0 -11%", "0 0"] }, { duration: 760, delay: Math.abs(k - n) * 55, easing: "cubic-bezier(.37,0,.3,1)" }); });
+  });
   document.documentElement.addEventListener("pointerleave", away);
   addEventListener("scene", () => { box.forEach(b => { b.el.style.transform = ""; }); box = []; setTimeout(measure, 1500); });
   addEventListener("resize", () => { clearTimeout(quiet); quiet = setTimeout(measure, 300); });
@@ -306,6 +324,22 @@ if (document.fonts) document.fonts.ready.then(fit);
 let fw = innerWidth, fh = innerHeight;
 addEventListener("resize", () => { if (innerWidth !== fw || Math.abs(innerHeight - fh) > 160 && !/INPUT/.test(document.activeElement.tagName)) { fw = innerWidth; fh = innerHeight; fit(); } });
 
+/* у Viber нет обычной ссылки https на личный чат, только своя схема viber://. Она молчит, если приложения нет
+   или браузер её не пускает. Поэтому номер сразу копируется, и появляется подсказка */
+const viber = $(".viber");
+if (viber) {
+  if (window.self !== window.top) { viber.target = "_blank"; viber.rel = "noopener"; }
+  viber.addEventListener("click", () => {
+    const hint = $(".vhint"), num = "+373 69 482 459";
+    let ok = false; try { navigator.clipboard.writeText("+37369482459").then(() => { ok = true; }, () => {}); } catch (e) {}
+    setTimeout(() => {
+      if (document.hidden) return;
+      const ro = document.documentElement.lang === "ro"; hint.hidden = false;
+      hint.textContent = ok ? (ro ? `Viber nu s-a deschis? Numărul ${num} e copiat, lipiți-l în căutarea Viber.` : `Viber не открылся? Номер ${num} скопирован, вставьте его в поиск Viber.`) : (ro ? `Viber nu s-a deschis? Căutați în Viber numărul ${num}.` : `Viber не открылся? Найдите в Viber номер ${num}.`);
+    }, 1400);
+  });
+}
+
 /* заявка. Пока FORM = null, открывается Telegram с готовым сообщением.
    Чтобы заявки падали в таблицу: FORM = { url: ".../formResponse", name: "entry.1", contact: "entry.2", why: "entry.3" } */
 const FORM = null, OWNER = "https://t.me/kiriuhahaha";
@@ -313,7 +347,7 @@ const form = $(".apply");
 if (form) form.addEventListener("submit", async e => {
   e.preventDefault();
   const d = Object.fromEntries(new FormData(form)), why = $$("input:checked+span", form).map(x => x.textContent).join(", "), ro = document.documentElement.lang === "ro", done = $(".done"), btn = $("button", form);
-  const text = `${ro ? "Salut. Vreau să devin rezident Murmuration" : "Привет. Хочу стать резидентом Murmuration"}\n${ro ? "Nume" : "Имя"}: ${d.name}\n${ro ? "Contact" : "Контакт"}: ${d.contact}${why ? `\n${ro ? "Ce mă oprește" : "Что мешает"}: ${why}` : ""}`;
+  const text = `${ro ? "Salut. Vreau să devin rezident Murmuration" : "Привет. Хочу стать резидентом Murmuration"}\n${ro ? "Nume" : "Имя"}: ${d.name}\n${ro ? "Contact" : "Контакт"}: ${d.contact}${why ? `\n${ro ? "Mi-ar prinde bine" : "Не хватает"}: ${why}` : ""}`;
   const viaTelegram = () => {
     const url = OWNER + "?text=" + encodeURIComponent(text);
     done.innerHTML = ro ? "Mesajul e gata în Telegram. Mai rămâne să apeși «Trimite». " : "Сообщение готово в Telegram. Осталось нажать «Отправить». ";
