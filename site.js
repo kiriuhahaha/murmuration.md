@@ -129,7 +129,9 @@ const fit = () => $$("[data-fit]").forEach(el => {
   el.style.fontSize = "100px"; el.style.display = "inline-block";
   const w = Math.max(...[...el.querySelectorAll(".l"), el].map(x => x.getBoundingClientRect().width));
   el.style.display = "";
-  el.style.fontSize = Math.min(100 * room / w * .985, innerHeight * (el.matches(".till") ? .17 : innerWidth < 760 ? .3 : .42)).toFixed(1) + "px";
+  el.style.fontSize = Math.min(100 * room / w * .985, innerHeight * (el.matches(".till") ? (innerWidth > innerHeight ? .12 : .17) : innerWidth < 760 ? .3 : innerWidth > innerHeight && el.closest(".hero, .sale") && !document.body.matches(".p2") ? .285 : .42)).toFixed(1) + "px";
+  const crew = $(".hero .crew"), row = $(".hero .foot-t");
+  if (crew && row && box.contains(crew) && innerWidth > 759) box.style.setProperty("--free", Math.max(120, box.clientHeight - $(".ribbon", box).offsetHeight - row.offsetTop - row.offsetHeight - 14) + "px");
 });
 
 let go = () => {};
