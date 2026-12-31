@@ -12,6 +12,7 @@
 <link rel="stylesheet" href="site.css">
 <script src="feed.js" defer></script>
 <script src="site.js" defer></script>
+<script src="motion.js" defer></script>
 <script src="birds.js" defer></script>
 </head>
 <body>
@@ -64,7 +65,7 @@
         <li><h3 data-ro="Telegram">Telegram</h3><p data-ro="Chat închis pentru ai noștri">Закрытый чат для своих</p></li>
         <li><h3 data-ro="Bonusuri">Бонусы</h3><p data-ro="De la parteneri, la evenimente">От партнёров на мероприятиях</p></li>
       </ul>
-      <p class="term rise" data-ro="Alegi singur termenul: 1, 3 sau 6&nbsp;luni.">Срок выбираешь сам: 1, 3 или 6&nbsp;месяцев.</p>
+      <p class="term rise" data-ro="Termen: 1, 3 sau 6&nbsp;luni. De la 16&nbsp;ani.">Срок: 1, 3 или 6&nbsp;месяцев. Возраст от&nbsp;16&nbsp;лет.</p>
       <a class="btn rise" href="#join" data-ro="Devino rezident">Стать резидентом</a>
     </div><picture class="duo rise"><source media="(max-width:759px)" srcset="img/duo-m.webp"><img src="img/duo.webp" alt="Кирилл и Катя из Murmuration" width="1240" height="1805" decoding="async"></picture></div>
   </section>
@@ -127,12 +128,13 @@
     <div class="cut"><img src="img/trio.webp" alt="" width="1617" height="956" loading="lazy" decoding="async"></div>
     <div class="in">
     <h2 data-ro="Devino rezident">Стать резидентом</h2>
+    <p class="age rise" data-ro="Poți intra de la 16&nbsp;ani">Вступить можно с&nbsp;16&nbsp;лет</p>
     <form class="apply rise">
       <label class="f"><span data-ro="Nume și prenume">Имя и фамилия</span><input name="name" type="text" autocomplete="name" maxlength="60" required></label>
       <label class="f"><span data-ro="Telegram sau telefon">Telegram или телефон</span><input name="contact" type="text" autocomplete="off" autocapitalize="none" maxlength="60" placeholder="@nickname или +373 69 000 000" data-ph-ro="@nickname sau +373 69 000 000" required></label>
       <fieldset><legend data-ro="Ce ți-ar prinde bine? &lt;small&gt;Mai multe variante&lt;/small&gt;">Чего тебе не хватает? <small>Можно несколько</small></legend><div class="chips"><label><input type="checkbox" name="why" value="Компании для спорта"><span data-ro="Companie pentru sport">Компании для спорта</span></label><label><input type="checkbox" name="why" value="Людей, с которыми не бросишь"><span data-ro="Oameni cu care nu renunți">Людей, с которыми не бросишь</span></label><label><input type="checkbox" name="why" value="Спокойного старта с нуля"><span data-ro="Un start lejer de la zero">Спокойного старта с нуля</span></label><label><input type="checkbox" name="why" value="Ярких дней вместо рутины"><span data-ro="Zile vii în loc de rutină">Ярких дней вместо рутины</span></label><label><input type="checkbox" name="why" value="Готового плана, времени мало"><span data-ro="Un plan gata, timp e puțin">Готового плана, времени мало</span></label><label><input type="checkbox" name="why" value="Просто хочу к вам"><span data-ro="Vreau pur și simplu la voi">Просто хочу к вам</span></label></div></fieldset>
       <button class="btn" type="submit" data-ro="Trimite">Отправить</button>
-      <p class="note" data-ro="De la 16 ani. Trimițând, accepți &lt;a href=&quot;legal.html#terms&quot;&gt;termenii&lt;/a&gt;. Despre date: &lt;a href=&quot;legal.html#privacy&quot;&gt;politica de confidențialitate&lt;/a&gt;.">Вступить можно с&nbsp;16&nbsp;лет. Отправляя, ты принимаешь <a href="legal.html#terms">условия</a>. О данных: <a href="legal.html#privacy">политика конфиденциальности</a>.</p>
+      <p class="note" data-ro="Trimițând, accepți &lt;a href=&quot;legal.html#terms&quot;&gt;termenii&lt;/a&gt;. Despre date: &lt;a href=&quot;legal.html#privacy&quot;&gt;politica de confidențialitate&lt;/a&gt;.">Отправляя, ты принимаешь <a href="legal.html#terms">условия</a>. О данных: <a href="legal.html#privacy">политика конфиденциальности</a>.</p>
     </form>
     <p class="done" role="status" hidden></p>
     <p class="ask rise"><span data-ro="Ai întrebări?">Есть вопросы?</span> <a href="https://t.me/kiriuhahaha" target="_blank" rel="noopener" data-ro="Scrie-i lui Chiril">Напиши Кириллу</a></p>

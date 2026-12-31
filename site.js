@@ -145,6 +145,7 @@ if (deck) {
   const show = (i, dir) => {
     const s = scenes[i], old = scenes[at], [a, b] = bg.children;
     root.style.setProperty("--dir", dir);
+    dispatchEvent(new CustomEvent("scene-go", { detail: { from: old, to: s, dir } }));
     if (dir && old !== s) { scenes.forEach(x => x.classList.remove("gone")); s.getBoundingClientRect(); old.classList.add("gone"); setTimeout(() => old.classList.remove("gone"), 900); }
     scenes.forEach((x, k) => { x.classList.toggle("on", k === i); x.inert = k !== i; if (k !== i) x.setAttribute("aria-hidden", "true"); else x.removeAttribute("aria-hidden"); });
     s.scrollTop = dir < 0 ? s.scrollHeight : 0;
@@ -163,7 +164,7 @@ if (deck) {
   go = i => {
     const t = performance.now();
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
-    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); return true;
+    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.classList.contains("fx-w") ? 1150 : 860); return true;
   };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
   /* колесо и тачпад: инерция не перелистывает лишние экраны */
@@ -222,7 +223,7 @@ if (deck) {
   if (tales) {
     const li = [...tales.children], bars = $(".bars"), view = $$(".view picture");
     bars.innerHTML = li.map((x, n) => `<button type="button" aria-label="${n + 1}"><i></i></button>`).join("");
-    const b = [...bars.children], c = cycle(tales, li, 5600, k => { li.forEach((x, n) => x.classList.toggle("on", n === k)); view.forEach((x, n) => x.classList.toggle("on", n === k)); b.forEach((x, n) => { x.className = n < k ? "done" : ""; if (n === k) { x.offsetWidth; x.className = "now"; } }); });
+    const b = [...bars.children], c = cycle(tales, li, 5600, k => { li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); b.forEach((x, n) => { x.className = n < k ? "done" : ""; if (n === k) { x.offsetWidth; x.className = "now"; } }); });
     const step = d => { b[c.step(d)].className = "done"; }, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
     b.forEach((x, n) => x.addEventListener("click", () => { c.pick(n); b[n].className = "done"; }));
     $(".flip .back").onclick = () => step(-1); $(".flip .fwd").onclick = () => step(1);
@@ -261,9 +262,9 @@ if (fan && deck) {
   li.forEach((x, n) => x.style.setProperty("--i", n));
   let pos = 0, vel = 0, goal = 0, from = 0, w = 6, t0 = 0, rolling = false; /* pos в карточках, vel в карточках за секунду */
   let away = 1, a0 = 1, a1 = 1, at = 0, aDur = 0;                             /* 1 = кольцо спрятано внизу, 0 = на месте */
-  let raf = 0, shown = -1;
+  let raf = 0, shown = -1, lean = 0, was = 0, tPrev = 0; /* lean: кольцо кренится на скорости */
   const draw = () => {
-    fan.style.transform = `perspective(1300px) translate3d(0,${(away * 40).toFixed(3)}vh,calc(var(--r)*${(away - 1).toFixed(4)} - ${(away * 1600).toFixed(1)}px)) rotateX(${(-9 - 15 * away).toFixed(3)}deg) rotateY(${(-45 * pos + 230 * away).toFixed(3)}deg)`;
+    fan.style.transform = `perspective(1300px) translate3d(0,${(away * 40).toFixed(3)}vh,calc(var(--r)*${(away - 1).toFixed(4)} - ${(away * 1600).toFixed(1)}px)) rotateX(${(-9 - 15 * away).toFixed(3)}deg) rotateZ(${lean.toFixed(3)}deg) rotateY(${(-45 * pos + 230 * away).toFixed(3)}deg)`;
     const f = mod(Math.round(pos)); if (f === shown) return;
     if (li[shown]) li[shown].classList.remove("front");
     li[f].classList.add("front"); shown = f;
@@ -278,7 +279,9 @@ if (fan && deck) {
       if (t > .25 && Math.abs(pos - goal) < .0015) { pos = goal; rolling = false; }
     }
     if (aDur) { const t = Math.min(1, Math.max(0, now - at) / aDur); away = a0 + (a1 - a0) * (1 - Math.pow(1 - t, 4)); if (t === 1) aDur = 0; }
-    draw(); if (rolling || aDur) go();
+    const dt = Math.min(50, Math.max(8, now - tPrev)), v = (pos - was) / dt * 1000; tPrev = now; was = pos;
+    lean += (Math.max(-7, Math.min(7, v * 1.1)) - lean) * (1 - Math.exp(-dt / 110)); if (Math.abs(lean) < .02) lean = 0;
+    draw(); if (rolling || aDur || lean) go();
   };
   const go = () => { if (!raf) raf = requestAnimationFrame(tick); };
   const speed = () => { if (!rolling) return 0; const t = (performance.now() - t0) / 1000, d = from - goal, k = vel + w * d; return (k - w * (d + k * t)) * Math.exp(-w * t); };
