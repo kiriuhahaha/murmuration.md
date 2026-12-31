@@ -167,18 +167,24 @@ if (deck) {
     busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.classList.contains("fx-w") ? 1500 : 860); return true;
   };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
+  /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?» и «Что есть у резидента» (колесо, палец, клавиши), карточки карусели (колесо) */
+  const inner = dir => {
+    if (performance.now() < busy) return true;
+    const f = scenes[at].turnStep;
+    if (!f || !f(dir)) return false;
+    busy = performance.now() + 420; return true;
+  };
   /* колесо и тачпад: инерция не перелистывает лишние экраны */
   let lastT = 0, lastD = 0;
   addEventListener("wheel", e => {
     if (e.ctrlKey) return;
-    const d = e.deltaY, dir = d > 0 ? 1 : -1, t = performance.now(), fresh = t - lastT > 140 || Math.abs(d) > lastD * 1.6;
+    const d = e.deltaY, dir = d > 0 ? 1 : -1, t = performance.now(), gap = t - lastT, fresh = gap > 140 || Math.abs(d) > lastD * 1.6;
     lastT = t; lastD = Math.abs(d);
     if (!edge(dir)) { busy = Math.max(busy, t + 260); return; }
     e.preventDefault();
+    if (scenes[at].wheelRing && t >= busy) { if (!scenes[at].wheelRing(d * (e.deltaMode === 1 ? 40 : 1), gap > 160)) go(at + dir); return; }
     if (Math.abs(d) <= 3 || !fresh || t < busy) return;
-    /* карусель: колёсико сначала листает все карточки и только потом слайды */
-    if (scenes[at].turnCard && scenes[at].turnCard(dir)) { busy = t + 420; return; }
-    go(at + dir);
+    if (!inner(dir)) go(at + dir);
   }, { passive: false });
   /* палец */
   let sy = null, sx = 0, used = false;
@@ -188,13 +194,13 @@ if (deck) {
     const dy = sy - e.touches[0].clientY, dx = sx - e.touches[0].clientX, dir = dy > 0 ? 1 : -1;
     if (Math.abs(dx) > Math.abs(dy) || !edge(dir)) return;
     if (e.cancelable) e.preventDefault();
-    if (Math.abs(dy) > 34) { used = true; go(at + dir); }
+    if (Math.abs(dy) > 34) { used = true; if (!inner(dir)) go(at + dir); }
   }, { passive: false });
   addEventListener("keydown", e => {
     if (/INPUT|TEXTAREA|VIDEO/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
     const btn = /BUTTON|A|SUMMARY/.test(e.target.tagName), k = e.key;
     const to = k === "ArrowDown" || k === "PageDown" || (k === " " && !btn) ? at + 1 : k === "ArrowUp" || k === "PageUp" ? at - 1 : k === "Home" ? 0 : k === "End" ? scenes.length - 1 : null;
-    if (to !== null) { e.preventDefault(); go(to); }
+    if (to !== null) { e.preventDefault(); if (/Home|End/.test(k) || !inner(to > at ? 1 : -1)) go(to); }
   });
   /* на маленьком экране содержимое уезжает под шапку: на это время шапка прячется */
   scenes.forEach(s => s.addEventListener("scroll", () => root.classList.toggle("under", scenes[at].scrollTop > 24), { passive: true }));
@@ -207,19 +213,19 @@ if (deck) {
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("still")));
 }
 
-/* боли и истории переключаются сами, пока экран открыт; нажатие выбирает вручную */
-/* extra: сколько добавить первому пункту при входе на экран, пока человек читает ещё и заголовок */
-const cycle = (box, items, ms, paint, extra = 0) => {
-  let i = 0, timer = 0, auto = true;
-  const set = (k, more = 0) => { i = (k + items.length) % items.length; paint(i); clearTimeout(timer); if (auto && box.closest(".scene.on")) timer = setTimeout(() => set(i + 1), ms + more); };
-  addEventListener("scene", e => { clearTimeout(timer); if (e.detail.el.contains(box)) { auto = true; set(0, extra); } });
-  if (box.closest(".scene.on")) set(0, extra); else paint(0);
-  return { pick: k => { auto = false; set(k); }, step: d => { auto = false; set(i + d); return i; } };
+/* истории переключаются сами, пока экран открыт; нажатие выбирает вручную. ms = 0: само не переключается, листает только человек */
+const cycle = (box, items, ms, paint) => {
+  let i = 0, timer = 0, auto = true, far = 0; /* far: до какого пункта человек уже дошёл */
+  const set = k => { i = (k + items.length) % items.length; far = Math.max(far, i); paint(i); clearTimeout(timer); if (ms && auto && box.closest(".scene.on")) timer = setTimeout(() => set(i + 1), ms); };
+  addEventListener("scene", e => { clearTimeout(timer); if (e.detail.el.contains(box)) { far = 0; auto = e.detail.dir >= 0; set(auto ? 0 : -1); } });
+  if (box.closest(".scene.on")) set(0); else paint(0);
+  return { pick: k => { auto = false; set(k); }, step: d => { auto = false; set(i + d); return i; }, next: d => { if (i + d < 0 || i + d >= items.length || (d > 0 && auto && ms && far === items.length - 1)) return false; auto = false; set(i + d); return true; } };
 };
 if (deck) {
   const pick = $(".pick");
   if (pick) {
-    const li = [...pick.children], c = cycle(pick, li, +pick.dataset.auto, k => li.forEach((x, n) => { x.classList.toggle("on", n === k); $("button", x).setAttribute("aria-expanded", n === k); }), 6000);
+    const li = [...pick.children], c = cycle(pick, li, 0, k => li.forEach((x, n) => { x.classList.toggle("on", n === k); $("button", x).setAttribute("aria-expanded", n === k); }));
+    pick.closest(".scene").turnStep = c.next;
     li.forEach((x, n) => $("button", x).addEventListener("click", () => c.pick(n)));
   }
   const tales = $(".tales");
@@ -227,6 +233,8 @@ if (deck) {
     const li = [...tales.children], bars = $(".bars"), view = $$(".view picture");
     bars.innerHTML = li.map((x, n) => `<button type="button" aria-label="${n + 1}"><i></i></button>`).join("");
     const b = [...bars.children], c = cycle(tales, li, 5600, k => { li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); b.forEach((x, n) => { x.className = n < k ? "done" : ""; if (n === k) { x.offsetWidth; x.className = "now"; } }); });
+    /* колёсико и палец листают пункты по одному; пока их не трогали, они идут сами */
+    tales.closest(".scene").turnStep = d => { if (!c.next(d)) return false; b.forEach(x => { if (x.className === "now") x.className = "done"; }); return true; };
     const step = d => { b[c.step(d)].className = "done"; }, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
     b.forEach((x, n) => x.addEventListener("click", () => { c.pick(n); b[n].className = "done"; }));
     $(".flip .back").onclick = () => step(-1); $(".flip .fwd").onclick = () => step(1);
@@ -265,37 +273,60 @@ if (fan && deck) {
   li.forEach((x, n) => x.style.setProperty("--i", n));
   let pos = 0, vel = 0, goal = 0, from = 0, w = 6, t0 = 0, rolling = false; /* pos в карточках, vel в карточках за секунду */
   let away = 1, a0 = 1, a1 = 1, at = 0, aDur = 0;                             /* 1 = кольцо спрятано внизу, 0 = на месте */
-  let raf = 0, shown = -1, lean = 0, was = 0, tPrev = 0; /* lean: кольцо кренится на скорости */
+  let raf = 0, shown = -1, lean = 0, deep = 0, was = 0, tPrev = 0; /* lean: кольцо кренится на скорости, deep: отъезжает назад, а на остановке приближается */
+  /* позади кольца фирменная лента: с каждой карточкой её перекрывает лента другого цвета */
+  const lane = document.createElement("div"), TINT = ["#0635FF", "#D9FF0B", "#FC6728", "#D9FF0B"]; lane.className = "lane"; lane.setAttribute("aria-hidden", "true"); stage.prepend(lane);
+  const paint = d => {
+    if (!lane.animate || shown < 0) return;
+    const x = document.createElement("i"); x.style.background = TINT[shown % own.length]; lane.append(x);
+    x.animate([{ transform: `translate3d(${d * 101}%,0,0)` }, { transform: "none" }], { duration: 700, easing: "cubic-bezier(.16,1,.3,1)", fill: "backwards" }).onfinish = () => { while (lane.firstChild && lane.firstChild !== x && lane.contains(x)) lane.firstChild.remove(); };
+  };
+  const place = () => { lane.style.top = fan.offsetTop + fan.offsetHeight * .2 + "px"; lane.style.height = fan.offsetHeight * .58 + "px"; };
   const draw = () => {
-    fan.style.transform = `perspective(1300px) translate3d(0,${(away * 40).toFixed(3)}vh,calc(var(--r)*${(away - 1).toFixed(4)} - ${(away * 1600).toFixed(1)}px)) rotateX(${(-9 - 15 * away).toFixed(3)}deg) rotateZ(${lean.toFixed(3)}deg) rotateY(${(-45 * pos + 230 * away).toFixed(3)}deg)`;
+    fan.style.transform = `perspective(1300px) translate3d(0,${(away * 40).toFixed(3)}vh,calc(var(--r)*${(away - 1).toFixed(4)} - ${(away * 1600 + deep).toFixed(1)}px)) rotateX(${(-9 - 15 * away).toFixed(3)}deg) rotateZ(${lean.toFixed(3)}deg) rotateY(${(-45 * pos + 230 * away).toFixed(3)}deg)`;
     const f = mod(Math.round(pos)); if (f === shown) return;
     if (li[shown]) li[shown].classList.remove("front");
     li[f].classList.add("front"); shown = f;
     li.forEach((x, n) => $$("button", x).forEach(b => { b.tabIndex = n === f ? 0 : -1; }));
     cap.innerHTML = $(".cap", own[f % own.length]).innerHTML;
+    const d = was > pos ? -1 : 1; paint(d);
+    if (cap.animate && !away) cap.animate([{ transform: `translate3d(${d * 60}px,0,0)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, easing: "cubic-bezier(.16,1,.3,1)" });
   };
   const tick = now => {
     raf = 0;
     if (rolling) { /* пружина без отскока, считается от времени: не дёргается, даже если телефон пропустил кадр */
-      const t = Math.max(0, now - t0) / 1000, d = from - goal, k = vel + w * d, e = Math.exp(-w * t);
-      pos = goal + (d + k * t) * e;
-      if (t > .25 && Math.abs(pos - goal) < .0015) { pos = goal; rolling = false; }
+      const t = Math.max(0, now - t0) / 1000, m = spring(t); pos = m[0];
+      if (t > .25 && Math.abs(pos - goal) < .0015 && Math.abs(m[1]) < .02) { pos = goal; rolling = false; }
     }
     if (aDur) { const t = Math.min(1, Math.max(0, now - at) / aDur); away = a0 + (a1 - a0) * (1 - Math.pow(1 - t, 4)); if (t === 1) aDur = 0; }
     const dt = Math.min(50, Math.max(8, now - tPrev)), v = (pos - was) / dt * 1000; tPrev = now; was = pos;
-    lean += (Math.max(-7, Math.min(7, v * 1.1)) - lean) * (1 - Math.exp(-dt / 110)); if (Math.abs(lean) < .02) lean = 0;
-    draw(); if (rolling || aDur || lean) go();
+    const ease = 1 - Math.exp(-dt / 110); lean += (Math.max(-9, Math.min(9, v * 1.4)) - lean) * ease; if (Math.abs(lean) < .02) lean = 0;
+    deep += (Math.min(260, Math.abs(v) * 42) - deep) * ease; if (deep < .3) deep = 0;
+    draw(); if (rolling || aDur || lean || deep) go();
   };
   const go = () => { if (!raf) raf = requestAnimationFrame(tick); };
-  const speed = () => { if (!rolling) return 0; const t = (performance.now() - t0) / 1000, d = from - goal, k = vel + w * d; return (k - w * (d + k * t)) * Math.exp(-w * t); };
+  /* место и скорость кольца через t секунд: чуть проезжает карточку и мягко возвращается */
+  const spring = t => { const a = w * .74, q = w * .673, d = from - goal, e = Math.exp(-a * t), c = Math.cos(q * t), n = Math.sin(q * t); return [goal + e * (d * c + (vel + a * d) / q * n), e * (vel * c - (a * vel + (a * a + q * q) * d) / q * n)]; };
+  const speed = () => rolling ? spring((performance.now() - t0) / 1000)[1] : 0;
   const roll = (to, v, pull) => { from = pos; goal = to; vel = v; w = pull; t0 = performance.now(); rolling = true; go(); };
   let seen = 0; /* сколько карточек уже пролистано с начала */
   const mark = d => { seen = Math.max(0, Math.min(own.length - 1, seen + d)); };
-  stage.turnCard = d => { if (d > 0 ? seen >= own.length - 1 : seen <= 0) return false; hand(d); return true; };
-  const hand = d => { mark(Math.sign(d)); const v = speed(); roll((rolling ? goal : Math.round(pos)) + Math.sign(d), v, 8); };
+  /* колёсико: каждый щелчок сразу добавляет карточку, кольцо догоняет их одним движением без остановок.
+     Следующий экран открывается только новым движением, когда последняя карточка уже встала */
+  let acc = 0, armed = false;
+  stage.wheelRing = (d, fresh) => {
+    const s = Math.sign(d), end = () => s > 0 ? seen >= own.length - 1 : seen <= 0;
+    if (fresh) { if (end() && !(rolling && Math.abs(pos - goal) > .3)) return false; armed = true; acc = s * 45; }
+    if (!armed || !s) return true;
+    acc = (Math.sign(acc) === s ? acc : 0) + (Math.abs(d) >= 80 ? s * 90 * Math.max(1, Math.round(Math.abs(d) / 120)) : d);
+    while (Math.abs(acc) >= 90) { acc -= s * 90; if (end()) { acc = 0; break; } hand(s); }
+    return true;
+  };
+  addEventListener("resize", () => setTimeout(place, 350)); addEventListener("mm-text", () => setTimeout(place, 350));
+  const hand = d => { mark(Math.sign(d)); const v = speed(); roll((rolling ? goal : Math.round(pos)) + Math.sign(d), v, 7.6); };
   const show = (on, ms) => { a0 = away; a1 = on ? 0 : 1; at = performance.now() + (on && root.classList.contains("fx-w") ? 1450 : 0); aDur = ms; go(); };
   draw(); if (stage.classList.contains("on")) show(true, 1500);
-  addEventListener("scene", e => { const on = e.detail.el === stage; if (on) { seen = e.detail.dir < 0 ? own.length - 1 : 0; rolling = false; pos = goal = was = seen; } if (on || away < 1) show(on, on ? 1500 : 600); });
+  addEventListener("scene", e => { const on = e.detail.el === stage; if (on) { seen = e.detail.dir < 0 ? own.length - 1 : 0; rolling = armed = false; pos = goal = was = seen; place(); lane.textContent = ""; setTimeout(() => { if (!lane.firstChild) paint(1); }, root.classList.contains("fx-w") ? 1700 : 500); } if (on || away < 1) show(on, on ? 1500 : 600); });
   $(".next").onclick = () => hand(1); $(".prev").onclick = () => hand(-1);
 
   /* палец или мышь держит кольцо */
