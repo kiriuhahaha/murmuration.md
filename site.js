@@ -46,19 +46,25 @@ if (ribbon) {
 /* ---------- видео ---------- */
 /* ролики с мероприятий грузятся только по нажатию */
 const shut = () => { const o = $(".vbox"); if (!o) return; $("video", o).pause(); o.classList.remove("in"); setTimeout(() => o.remove(), 260); };
-$$("[data-video]").forEach(b => b.addEventListener("click", e => {
-  e.stopPropagation(); if ($(".vbox")) return;
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-video]"); if (!b) return;
+  if ($(".vbox")) return;
   const o = document.createElement("div"), v = document.createElement("video"), x = document.createElement("button"), pic = $("img", b.parentNode);
   o.className = "vbox"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true");
-  Object.assign(v, { src: b.dataset.video, poster: pic ? pic.src : "", controls: true, playsInline: true, preload: "auto" });
+  Object.assign(v, { src: b.dataset.video, poster: pic ? pic.src : "", playsInline: true, preload: "auto" });
+  /* поверх ролика та же рамка Reels: нажатие ставит на паузу, полоска внизу показывает, сколько прошло */
+  const box = document.createElement("div"), ig = $(".ig", b.parentNode); box.className = "reel"; box.append(v);
+  if (ig) { box.append(ig.cloneNode(true)); v.addEventListener("timeupdate", () => { if (v.duration) box.style.setProperty("--p", v.currentTime / v.duration); }); }
+  else v.controls = true;
+  v.addEventListener("pause", () => box.classList.add("paused")); v.addEventListener("play", () => box.classList.remove("paused"));
   Object.assign(x, { type: "button", className: "vx", innerHTML: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>' }); x.setAttribute("aria-label", "Закрыть / Închide");
-  o.append(v, x); document.body.append(o); o.offsetWidth; o.classList.add("in");
+  o.append(box, x); document.body.append(o); o.offsetWidth; o.classList.add("in");
   /* если браузер не даёт запустить со звуком, начинаем без него */
   const go = v.play(); if (go) go.catch(() => { v.muted = true; v.play().catch(() => {}); });
   ["wheel", "touchstart", "touchmove", "touchend"].forEach(t => o.addEventListener(t, k => k.stopPropagation(), { passive: true }));
-  o.addEventListener("click", k => { k.stopPropagation(); if (k.target !== v) shut(); });
+  o.addEventListener("click", k => { k.stopPropagation(); if (!box.contains(k.target)) shut(); else if (!v.controls) { if (v.paused) v.play(); else v.pause(); } });
   v.addEventListener("ended", shut); x.focus();
-}));
+});
 addEventListener("keydown", e => { if (!$(".vbox")) return; if (e.key === "Escape") shut(); if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopImmediatePropagation(); }, true);
 
 /* ---------- RU / RO ---------- */
@@ -122,6 +128,7 @@ if (deck) {
   });
   document.body.append(dots);
   const COLORS = { navy: "#13162c", blue: "#0635FF", lime: "#D9FF0B", white: "#F7F8FF", orange: "#FC6728" };
+  const sheet = document.body.classList.contains("p2"); /* страница партнёров: новый экран целиком накрывает старый */
   let layer = 0, busy = 0; const touch = matchMedia("(hover:none)").matches;
   const show = (i, dir) => {
     const s = scenes[i], old = scenes[at], [a, b] = bg.children;
@@ -133,9 +140,9 @@ if (deck) {
     const up = layer ? a : b, down = layer ? b : a; layer ^= 1;
     up.style.background = COLORS[s.dataset.bg]; up.style.zIndex = 1; down.style.zIndex = 0; up.classList.add("on");
     setTimeout(() => { if (up.style.zIndex === "1") down.classList.remove("on"); }, 700);
-    setTimeout(() => { root.dataset.tone = s.dataset.tone; }, dir ? 260 : 0);
+    setTimeout(() => { root.dataset.tone = s.dataset.tone; }, !dir ? 0 : !sheet ? 260 : dir > 0 ? 470 : 150);
     [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
-    if (stick) stick.classList.toggle("show", s.classList.contains("has-stick"));
+    if (stick) { stick.classList.toggle("show", s.classList.contains("has-stick")); stick.classList.toggle("ring", /white|lime/.test(s.dataset.bg)); }
     $$("video[controls]").forEach(v => v.pause());
     if (ribbon) ribbon.classList.toggle("off", i !== 0);
     at = i; root.dataset.at = i;
@@ -144,7 +151,7 @@ if (deck) {
   go = i => {
     const t = performance.now();
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
-    busy = t + (touch ? 560 : 820); show(i, i > at ? 1 : -1); return true;
+    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); return true;
   };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
   /* колесо и тачпад: инерция не перелистывает лишние экраны */
@@ -218,9 +225,16 @@ if (deck) {
 const fan = $(".fan");
 if (fan && deck) {
   const own = [...fan.children], cap = $(".nav .cap"), stage = fan.closest(".scene");
+  /* рамка, как у ролика в Reels: аккаунт, мероприятие и значки справа (только оформление, без чисел) */
+  const I = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
+  own.forEach(x => {
+    const f = document.createElement("div"); f.className = "ig"; f.setAttribute("aria-hidden", "true");
+    f.innerHTML = `<b class="ig-t">Reels</b><span class="ig-r">${I('<path d="M12 20.5S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>')}${I('<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>')}${I('<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>')}${I('<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>')}</span><span class="ig-b"><i><svg viewBox="0 0 633 520">${$(".brand svg").innerHTML}</svg></i><b>murmuration.md</b></span><span class="ig-l"></span>`;
+    $(".shot", x).append(f);
+  });
   own.forEach(x => { const y = x.cloneNode(true); y.setAttribute("aria-hidden", "true"); fan.append(y); });
   const li = [...fan.children];
-  let a = 0, timer = 0, auto = true, x0 = null, moved = 0;
+  let a = 0, x0 = null, moved = 0; /* сама не крутится: листает только человек */
   li.forEach((x, n) => x.style.setProperty("--i", n));
   const front = () => (a % li.length + li.length) % li.length;
   const label = () => { cap.innerHTML = $(".cap", own[front() % own.length]).innerHTML; };
@@ -234,27 +248,25 @@ if (fan && deck) {
     $$("video[controls]", fan).forEach(v => { $(".play", v.parentNode).hidden = false; v.remove(); });
     a += d; paint();
   };
-  const run = () => { clearTimeout(timer); if (auto) timer = setTimeout(() => { if (scenes[at] === stage && auto) { turn(1); run(); } }, 2800); };
   let busy = 0; /* одно движение = ровно одна картинка, пока она едет, новые нажатия не копятся */
   const hand = d => {
-    auto = false; clearTimeout(timer);
     if (!d || performance.now() < busy) return;
     busy = performance.now() + 480; fan.style.setProperty("--spin", ".6s"); turn(Math.sign(d));
   };
   paint();
   addEventListener("scene", e => {
-    clearTimeout(timer); if (e.detail.el !== stage) return;
-    label(); auto = true; fan.style.setProperty("--spin", "1.7s"); setTimeout(() => fan.style.setProperty("--spin", ".9s"), 1700); run();
+    if (e.detail.el !== stage) return;
+    label(); fan.style.setProperty("--spin", "1.7s"); setTimeout(() => fan.style.setProperty("--spin", ".9s"), 1700);
   });
   $(".next").onclick = () => hand(1); $(".prev").onclick = () => hand(-1);
-  fan.addEventListener("click", e => { if (e.target.closest("video")) return; auto = false; if (!e.target.closest("button")) hand(e.clientX < innerWidth / 2 ? -1 : 1); }); /* слева крутится против часовой, справа по часовой */
+  fan.addEventListener("click", e => { if (e.target.closest("video")) return; if (!e.target.closest("button")) hand(e.clientX < innerWidth / 2 ? -1 : 1); }); /* слева крутится против часовой, справа по часовой */
   /* кольцо крутится прямо за пальцем */
   let y0 = 0, side = false;
   const drop = d => { fan.classList.remove("drag"); fan.style.setProperty("--a", a); if (x0 !== null && side) hand(d); x0 = null; side = false; };
   stage.addEventListener("touchstart", e => { if (e.touches.length > 1) { drop(0); return; } x0 = e.touches[0].clientX; y0 = e.touches[0].clientY; moved = 0; side = false; }, { passive: true });
   stage.addEventListener("touchmove", e => {
     if (x0 === null) return; moved = x0 - e.touches[0].clientX;
-    if (!side && Math.abs(moved) > 12 && Math.abs(moved) > Math.abs(e.touches[0].clientY - y0)) { side = true; auto = false; }
+    if (!side && Math.abs(moved) > 12 && Math.abs(moved) > Math.abs(e.touches[0].clientY - y0)) side = true;
     if (side) { fan.classList.add("drag"); fan.style.setProperty("--a", (a + Math.max(-1, Math.min(1, moved / (innerWidth * .6)))).toFixed(3)); }
   }, { passive: true });
   stage.addEventListener("touchend", () => drop(Math.abs(moved) > 40 ? Math.sign(moved) : 0), { passive: true });
