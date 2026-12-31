@@ -62,9 +62,25 @@ document.addEventListener("click", e => {
   /* если браузер не даёт запустить со звуком, начинаем без него */
   const go = v.play(); if (go) go.catch(() => { v.muted = true; v.play().catch(() => {}); });
   ["wheel", "touchstart", "touchmove", "touchend"].forEach(t => o.addEventListener(t, k => k.stopPropagation(), { passive: true }));
-  o.addEventListener("click", k => { k.stopPropagation(); if (!box.contains(k.target)) shut(); else if (!v.controls) { if (v.paused) v.play(); else v.pause(); } });
+  /* зажал левый или правый край: ролик идёт вдвое быстрее, отпустил: обычная скорость */
+  let hold = 0, fast = false;
+  const slow = () => { clearTimeout(hold); v.playbackRate = 1; };
+  box.addEventListener("pointerdown", k => {
+    fast = false; if (k.button || v.paused || k.target.closest(".like")) return;
+    const r = box.getBoundingClientRect(), p = (k.clientX - r.left) / r.width; if (p > .36 && p < .64) return;
+    clearTimeout(hold); hold = setTimeout(() => { fast = true; v.playbackRate = 2; }, 260);
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(t => box.addEventListener(t, slow));
+  box.addEventListener("contextmenu", k => k.preventDefault());
+  o.addEventListener("click", k => { k.stopPropagation(); if (fast) { fast = false; return; } if (!box.contains(k.target)) shut(); else if (!v.controls) { if (v.paused) v.play(); else v.pause(); } });
   v.addEventListener("ended", shut); x.focus();
 });
+/* пасхалка: нажал на сердечко, и ты 777-й; второе нажатие снимает лайк */
+document.addEventListener("click", e => {
+  const b = e.target.closest(".like"); if (!b) return;
+  e.stopPropagation(); const on = b.getAttribute("aria-pressed") !== "true";
+  $$(`.like[data-like="${b.dataset.like}"]`).forEach(x => x.setAttribute("aria-pressed", on));
+}, true);
 addEventListener("keydown", e => { if (!$(".vbox")) return; if (e.key === "Escape") shut(); if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopImmediatePropagation(); }, true);
 
 /* ---------- RU / RO ---------- */
@@ -225,12 +241,19 @@ if (deck) {
 const fan = $(".fan");
 if (fan && deck) {
   const own = [...fan.children], cap = $(".nav .cap"), stage = fan.closest(".scene");
-  /* рамка, как у ролика в Reels: аккаунт, мероприятие и значки справа (только оформление, без чисел) */
-  const I = d => `<svg viewBox="0 0 24 24">${d}</svg>`;
-  own.forEach(x => {
-    const f = document.createElement("div"); f.className = "ig"; f.setAttribute("aria-hidden", "true");
-    f.innerHTML = `<b class="ig-t">Reels</b><span class="ig-r">${I('<path d="M12 20.5S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>')}${I('<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>')}${I('<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>')}${I('<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>')}</span><span class="ig-b"><i><svg viewBox="0 0 633 520">${$(".brand svg").innerHTML}</svg></i><b>murmuration.md</b></span><span class="ig-l"></span>`;
-    $(".shot", x).append(f);
+  /* видео выглядит как Reels, фото как пост в ленте Instagram; лайк настоящий на вид и всегда 777-й */
+  const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, ava = '<i><img src="img/ava.webp" alt="" width="132" height="132"></i>';
+  const talk = I('<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>'), send = I('<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>'), save = I('<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>');
+  own.forEach((x, n) => {
+    const s = $(".shot", x), like = `<button class="like" type="button" data-like="${n}" aria-pressed="false" aria-label="Нравится / Îmi place">${I('<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>')}<em>777</em></button>`;
+    if ($(".play", s)) {
+      s.insertAdjacentHTML("beforeend", `<div class="ig"><b class="ig-t">Reels</b><span class="ig-r">${like}${talk}${send}${save}</span><span class="ig-b">${ava}<b>murmuration.md</b></span><span class="ig-l"></span></div>`);
+    } else {
+      const c = $(".cap", x), name = $("b", c).innerHTML, date = c.lastChild.textContent;
+      s.classList.add("post");
+      s.insertAdjacentHTML("afterbegin", `<div class="po-h">${ava}<b>murmuration.md</b>${I('<path d="M5 12h.01M12 12h.01M19 12h.01"/>')}</div>`);
+      s.insertAdjacentHTML("beforeend", `<div class="po-f"><div class="po-a">${like}${talk}${send}${save}</div><p><b>murmuration.md</b> ${name}</p><small>${date}</small></div>`);
+    }
   });
   own.forEach(x => { const y = x.cloneNode(true); y.setAttribute("aria-hidden", "true"); fan.append(y); });
   const li = [...fan.children];
@@ -241,7 +264,7 @@ if (fan && deck) {
   const paint = () => {
     const f = front();
     fan.style.setProperty("--a", a);
-    li.forEach((x, n) => { x.classList.toggle("front", n === f); const p = $(".play", x); if (p) p.tabIndex = n === f ? 0 : -1; });
+    li.forEach((x, n) => { x.classList.toggle("front", n === f); $$("button", x).forEach(p => { p.tabIndex = n === f ? 0 : -1; }); });
     label();
   };
   const turn = d => {

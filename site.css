@@ -509,9 +509,9 @@ html:not(.deck) .flip{display:none}
 .ig{position:absolute;inset:0;z-index:1;pointer-events:none;color:#fff;background:linear-gradient(#0006,#0000 20%,#0000 66%,#0009);font:600 13px/1.2 "Kodchasan MM",sans-serif;text-align:left}
 .ig svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
 .ig-t{position:absolute;left:14px;top:13px;font-size:17px;font-weight:600}
-.ig-r{position:absolute;right:10px;bottom:20px;display:grid;gap:15px}.ig-r svg{width:25px;height:25px}
+.ig-r{position:absolute;right:10px;bottom:20px;display:grid;gap:15px}.ig-r svg{width:25px;height:25px}.ig-r{justify-items:center}
 .ig-b{position:absolute;left:12px;right:44px;bottom:20px;display:flex;align-items:center;gap:8px;white-space:nowrap}
-.ig-b i{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--blue);box-shadow:0 0 0 1.5px #fff}.ig-b i svg{width:18px;height:15px;fill:var(--lime);stroke:none}
+.ig-b i,.po-h i{flex:none;display:block;overflow:hidden;width:30px;height:30px;border-radius:50%}.ig-b i{box-shadow:0 0 0 1.5px #fff}.ig-b i img,.po-h i img{display:block;width:100%;height:100%}
 .ig-l{position:absolute;left:0;right:0;bottom:0;height:3px;background:#fff5}.ig-l::after{content:"";position:absolute;left:0;top:0;bottom:0;width:32%;background:#fff}
 .deck .fan .shot{border-radius:20px;border:4px solid var(--navy)}
 .shot video{z-index:2}
@@ -523,3 +523,20 @@ html:not(.deck) .flip{display:none}
 .reel .ig-l::after{width:100%;transform:scaleX(var(--p,0));transform-origin:0 50%}
 .reel::after{content:"";position:absolute;z-index:2;left:50%;top:50%;margin:-22px 0 0 -14px;border:solid transparent;border-width:22px 0 22px 34px;border-left-color:#fff;opacity:0;transition:opacity .2s;pointer-events:none}.reel.paused::after{opacity:.9}
 @media(max-width:759px){.foot .sm{font-size:11.5px;margin-right:12px;letter-spacing:-.01em}.foot .sm+.sm{margin-right:0}}
+/* 31.12: фото как пост в ленте Instagram, лайк с пасхалкой 777 */
+.shot.post{display:flex;flex-direction:column;background:#fff;color:var(--navy);font:500 12px/1.3 "Kodchasan MM",sans-serif;text-align:left}
+.post>img{flex:1 1 0;min-height:0;height:0;object-position:50% 45%}
+.post svg{flex:none;width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linejoin:round;stroke-linecap:round}
+.po-h{display:flex;align-items:center;gap:8px;padding:8px 10px}.po-h i{width:28px;height:28px}.po-h b{flex:1;font-size:13px;white-space:nowrap}.po-h svg{width:20px;stroke-width:2.6}
+.po-f{padding:8px 10px 11px}.po-a{display:flex;align-items:center;gap:12px}.po-a>svg:last-child{margin-left:auto}
+.po-f p{margin:7px 0 0;font-size:12px;line-height:1.3;max-width:none}.po-f small{display:block;margin-top:2px;font-size:11px;opacity:.6}
+.like{position:relative;display:flex;align-items:center;padding:0;border:0;background:none;color:inherit;font:700 13px/1 "Kodchasan MM",sans-serif;cursor:pointer;pointer-events:none}
+.front .like,.reel .like{pointer-events:auto}.like::before{content:"";position:absolute;inset:-11px -7px}
+.like svg{transition:fill .15s}.like em{font-style:normal;max-width:0;opacity:0;overflow:hidden;transition:max-width .3s var(--ease),max-height .3s var(--ease),opacity .25s,margin .3s var(--ease)}
+.like[aria-pressed=true] svg{fill:#ff3040;stroke:#ff3040;animation:beat .5s var(--ease)}
+.po-a .like[aria-pressed=true] em{max-width:40px;margin-left:6px;opacity:1}
+.ig .like{flex-direction:column}.ig .like em{max-width:none;max-height:0}.ig .like[aria-pressed=true] em{max-height:18px;margin-top:4px;opacity:1}
+@keyframes beat{0%{transform:scale(.6)}45%{transform:scale(1.38)}100%{transform:none}}
+@media(prefers-reduced-motion:reduce){.like[aria-pressed=true] svg{animation:none}}
+@media(min-width:760px){.shot.post{font-size:14px}.po-h{padding:10px 13px}.po-h i{width:32px;height:32px}.po-h b{font-size:14.5px}.po-f{padding:10px 13px 14px}.po-f p{font-size:13.5px}.po-f small{font-size:12px}}
+.vbox .reel{touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
