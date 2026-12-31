@@ -8,10 +8,10 @@ const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
 cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
 document.body.insertBefore(cv, document.querySelector("main"));
 const CALM = document.body.matches(".p2");
-const N = "#13162c", B = "#0635FF", L = "#D9FF0B", O = "#FC6728", F = "#F7F8FF";
-const COL = { dark: [F, O, B, F, L, O], blue: [F, O, F, L, O, F], light: [B, O, N, B, O, N], lime: [N, O, B, N, O, B], orange: [N, F, L, F, N, L] }; /* на оранжевом фоне оранжевых не видно */
-const ALPHA = { dark: .34, blue: .42, light: .25, lime: .22, orange: .38 };
-const FRAMES = 10, SIZE = 96, SOFT = [1.4, 2.8, 4.6]; /* близкие, средние, дальние */
+const B = "#0635FF", L = "#D9FF0B", O = "#FC6728";
+const COL = { dark: [L, O, B, O, L, B], blue: [L, O, L, O, O, L], light: [B, O, B, L, O, B], lime: [B, O, B, O, O, B], orange: [L, B, L, B, B, L] }; /* только цвета бренда; цвет самого фона на нём не виден, поэтому там два других */
+const ALPHA = { dark: .46, blue: .56, light: .34, lime: .34, orange: .46 };
+const FRAMES = 10, SIZE = 96, SOFT = [2.6, 4.2, 6]; /* близкие, средние, дальние */
 const birds = [];
 let W = 0, H = 0, dpr = 1, time = 0, last = 0, raf = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0;
 
@@ -88,7 +88,7 @@ const draw = () => {
   for (let d = 2; d >= 0; d--) for (const b of birds) {
     if (b.depth !== d) continue;
     const fr = Math.round((.5 + .5 * Math.sin(b.f)) * (FRAMES - 1)), s = b.r / .38, sh = (3 - d) * 7, c = Math.cos(b.a) * dpr, q = Math.sin(b.a) * dpr;
-    ctx.globalAlpha = al * [1, .8, .6][d] * (cols[b.ci] === O ? 1.7 : 1); /* на синем оранжевый иначе сереет */
+    ctx.globalAlpha = al * [1, .8, .6][d] * (cols[b.ci] === O ? 1.25 : 1);
     ctx.setTransform(c, q, -q, c, (b.x + lx * sh) * dpr, (b.y + ly * sh) * dpr);
     ctx.drawImage(sheet(cols[b.ci], d), fr * SIZE, 0, SIZE, SIZE, -s / 2, -s / 2, s, s);
   }
