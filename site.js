@@ -322,37 +322,6 @@ if (deck) {
   setTimeout(measure, 900);
 }
 
-/* звук: выключен, пока его не включат. Крылья при смене экрана, удар мяча при нажатии */
-const snd = $(".snd"), AC = window.AudioContext || window.webkitAudioContext;
-if (snd && deck && AC) {
-  let ac = null, on = false, noise = null;
-  const wings = dir => {
-    for (let k = 0; k < 4; k++) {
-      const t = ac.currentTime + k * .085, s = ac.createBufferSource(), f = ac.createBiquadFilter(), g = ac.createGain();
-      s.buffer = noise; f.type = "bandpass"; f.Q.value = .8;
-      f.frequency.setValueAtTime(dir > 0 ? 500 : 1300, t); f.frequency.exponentialRampToValueAtTime(dir > 0 ? 1500 : 420, t + .16);
-      g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.16 - k * .03, t + .04); g.gain.exponentialRampToValueAtTime(.0001, t + .17);
-      s.connect(f); f.connect(g); g.connect(ac.destination); s.start(t, k * .1, .2);
-    }
-  };
-  const ball = () => {
-    const t = ac.currentTime, o = ac.createOscillator(), g = ac.createGain();
-    o.frequency.setValueAtTime(210, t); o.frequency.exponentialRampToValueAtTime(70, t + .13);
-    g.gain.setValueAtTime(.35, t); g.gain.exponentialRampToValueAtTime(.0001, t + .16);
-    o.connect(g); g.connect(ac.destination); o.start(t); o.stop(t + .18);
-  };
-  snd.addEventListener("click", () => {
-    on = !on; snd.setAttribute("aria-pressed", on);
-    if (!ac) {
-      ac = new AC(); noise = ac.createBuffer(1, ac.sampleRate * .6 | 0, ac.sampleRate);
-      const d = noise.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-    }
-    if (on) { ac.resume(); ball(); }
-  });
-  addEventListener("scene", e => { if (on && e.detail.dir) wings(e.detail.dir); });
-  document.addEventListener("click", e => { if (on && !e.target.closest(".snd") && e.target.closest("button,.btn,.chips label,summary")) ball(); });
-} else if (snd) snd.hidden = true;
-
 const setLang = l => {
   root.lang = l; document.title = titles[l];
   nodes.forEach(n => { n.innerHTML = n.dataset[l]; });
