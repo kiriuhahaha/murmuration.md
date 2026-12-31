@@ -377,21 +377,23 @@ if (document.fonts) document.fonts.ready.then(fit);
 let fw = innerWidth, fh = innerHeight;
 addEventListener("resize", () => { if (innerWidth !== fw || Math.abs(innerHeight - fh) > 160 && !/INPUT/.test(document.activeElement.tagName)) { fw = innerWidth; fh = innerHeight; fit(); } });
 
-/* у Viber нет обычной ссылки https на личный чат, только своя схема viber://. Она молчит, если приложения нет
-   или браузер её не пускает. Поэтому номер сразу копируется, и появляется подсказка */
-const viber = $(".viber");
-if (viber) {
-  if (window.self !== window.top) { viber.target = "_blank"; viber.rel = "noopener"; }
-  viber.addEventListener("click", () => {
-    const hint = $(".vhint"), num = "+373 69 482 459";
+/* номер звонит (tel:), Viber открывается своей схемой viber://. На компьютере без нужной программы оба молчат,
+   поэтому номер сразу копируется, и появляется подсказка */
+$$(".viber, a.phone").forEach(a => {
+  const call = a.matches(".phone"), num = "+373 69 482 459";
+  if (window.self !== window.top) { a.target = "_blank"; a.rel = "noopener"; }
+  if (call && !matchMedia("(hover:hover)").matches) return;
+  a.addEventListener("click", () => {
+    const hint = $(".vhint");
     let ok = false; try { navigator.clipboard.writeText("+37369482459").then(() => { ok = true; }, () => {}); } catch (e) {}
     setTimeout(() => {
       if (document.hidden) return;
       const ro = document.documentElement.lang === "ro"; hint.hidden = false;
-      hint.textContent = ok ? (ro ? `Viber nu s-a deschis? Numărul ${num} e copiat, lipiți-l în căutarea Viber.` : `Viber не открылся? Номер ${num} скопирован, вставьте его в поиск Viber.`) : (ro ? `Viber nu s-a deschis? Căutați în Viber numărul ${num}.` : `Viber не открылся? Найдите в Viber номер ${num}.`);
+      hint.textContent = call ? (ok ? (ro ? `Apelul nu a pornit? Numărul ${num} e copiat, sunați de pe telefon.` : `Звонок не начался? Номер ${num} скопирован, позвоните с телефона.`) : (ro ? "Apelul nu a pornit? Sunați de pe telefon." : "Звонок не начался? Позвоните с телефона."))
+        : ok ? (ro ? `Viber nu s-a deschis? Numărul ${num} e copiat, lipiți-l în căutarea Viber.` : `Viber не открылся? Номер ${num} скопирован, вставьте его в поиск Viber.`) : (ro ? `Viber nu s-a deschis? Căutați în Viber numărul ${num}.` : `Viber не открылся? Найдите в Viber номер ${num}.`);
     }, 1400);
   });
-}
+});
 
 /* заявка. Пока FORM = null, открывается Telegram с готовым сообщением.
    Чтобы заявки падали в таблицу: FORM = { url: ".../formResponse", name: "entry.1", contact: "entry.2", why: "entry.3" } */

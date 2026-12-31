@@ -570,3 +570,4 @@ html:not(.deck) .flip{display:none}
 @media(min-width:760px) and (min-aspect-ratio:1/1) and (max-height:820px){#sale{padding-top:92px}#sale .steps p{font-size:16px;line-height:1.35}#sale .buyrow .btn{min-height:50px}}
 @media(min-width:760px) and (max-aspect-ratio:1/1){.sale .buyrow{flex-direction:column;align-items:flex-start;width:40vw}.sale .buyrow .btn{white-space:nowrap;padding-left:20px;padding-right:20px;font-size:16px}.sale .buyrow .left{align-self:flex-start}}
 @media(max-width:339px){.forms{margin-top:12px}.forms li{padding:5px 0 6px}.forms h3{font-size:20px}.forms li p{font-size:13.5px}.forms~p{font-size:14px!important;margin-top:10px}}
+.contact .phone{text-decoration:underline;text-decoration-thickness:.05em;text-underline-offset:.16em}
