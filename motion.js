@@ -4,7 +4,8 @@
 (() => {
 "use strict";
 const root = document.documentElement;
-if (!root.classList.contains("deck") || document.body.classList.contains("p2") || !document.body.animate) return;
+if (!root.classList.contains("deck") || !document.body.animate) return;
+const P2 = document.body.classList.contains("p2"); /* партнёры: только переходы, сами слайды спокойные */
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const C = { navy: "#13162c", blue: "#0635FF", lime: "#D9FF0B", white: "#F7F8FF", orange: "#FC6728" };
 const phone = matchMedia("(max-width:759px)").matches, hover = matchMedia("(hover:hover)").matches;
@@ -20,9 +21,13 @@ const later = (f, ms) => timers.push(setTimeout(f, ms));
 /* слова идут одной фразой сверху вниз, каждое один раз: новый человек успевает прочитать и понимает, о чём речь */
 const WORDS = {
   events: [["Уже провели:", "Пробежку", "Пилатес", "Волейбол", "Воркаут"], ["Am făcut deja:", "Alergare", "Pilates", "Volei", "Workout"]],
+  trend: [["Спорт", "вместо", "сигарет", "и алкоголя"], ["Sport", "în loc de", "țigări", "și alcool"]],
+  contact: [["Сделаем", "это", "вместе"], ["Hai să facem", "asta", "împreună"]],
   join: [["Спорт проще,", "когда ты", "не один"], ["Sportul e mai ușor", "când nu ești", "singur"]]
 };
+const key = s => WORDS[s.id] ? s.id : s.matches(".trend") ? "trend" : "";
 const kind = (from, to, dir) => {
+  if (P2) { const s = dir > 0 ? to : from; return dir > 0 && key(s) ? "words" : s.matches(".crowd, .trend, [data-bg=orange]") ? "zip" : "rows"; }
   if (hover && from.matches(".hero") && dir > 0) return "";          /* на компьютере здесь пролёт сквозь букву «О» */
   if (dir > 0 && WORDS[to.id]) return "words";
   const s = dir > 0 ? to : from;                                     /* назад тот же переход, только в другую сторону и без слов */
@@ -32,11 +37,11 @@ const kind = (from, to, dir) => {
 const MAIN = ["lime", "orange", "blue"], pen = document.createElement("canvas").getContext("2d");
 let turn = 0;
 const bands = (type, to, dir) => {
-  const words = type === "words", text = words && WORDS[to.id][ro() ? 1 : 0], n = words ? text.length : 5, cols = type === "cols";
+  const words = type === "words", text = words && WORDS[key(to)][ro() ? 1 : 0], n = words ? text.length : 5, zip = type === "zip", cols = zip || type === "cols";
   const total = words ? 2000 : phone ? 780 : 880, step = words ? 60 : 32, size = 100 / n, H = innerHeight / n, pad = phone ? 20 : innerWidth * .05; turn++;
   front.style.zIndex = words ? 10 : "";
   for (let i = 0; i < n; i++) {
-    const c = MAIN[(i + turn) % 3], a = cols ? "Y" : "X", sign = words && i % 2 ? -dir : dir;
+    const c = MAIN[(i + turn) % 3], a = cols ? "Y" : "X", sign = (words || zip) && i % 2 ? -dir : dir;
     const b = add(front, cols ? { left: i * size + "%", width: size + .4 + "%", top: 0, height: "100%", background: C[c] }
       : { top: i * size + "%", height: size + .4 + "%", left: 0, width: "100%", background: C[c] }, "band");
     if (words) {
@@ -105,7 +110,7 @@ const flip = (s, wait) => $$(".tiles li, .steps li", s).forEach((x, i) => x.anim
 const hero = $(".hero"), crew = $(".hero .crew picture");
 const land = wait => $$(".hero .giant .ch").forEach((x, i) => x.animate([{ translate: "0 70%", rotate: `${i % 2 ? 14 : -14}deg`, opacity: 0 }, { translate: "0 -14%", rotate: `${i % 2 ? -4 : 4}deg`, opacity: 1, offset: .55 }, { translate: "0 4%", rotate: "0deg", offset: .8 }, { translate: "0 0", rotate: "0deg", opacity: 1 }], { duration: 900, delay: wait + i * 65, easing: "ease-out", fill: "backwards" }));
 setInterval(() => {
-  if (here !== hero || document.hidden || $(".sheet,.vbox")) return;
+  if (P2 || here !== hero || document.hidden || $(".sheet,.vbox")) return;
   $$(".hero .giant .ch").forEach((x, i) => x.animate([{ translate: "0 0", easing: "cubic-bezier(.2,.6,.4,1)" }, { translate: "0 -13%", offset: .45, easing: "cubic-bezier(.6,0,.8,.4)" }, { translate: "0 0", offset: .8 }, { translate: "0 0" }], { duration: 620, delay: i * 60 }));
   if (crew) { crew.style.transformOrigin = "50% 100%"; crew.animate([{ scale: "1 1", easing: "ease-out" }, { scale: "1 1.045", easing: "ease-in" }, { scale: "1 .99" }, { scale: "1 1" }], { duration: 640, delay: 200 }); }
 }, 5200);
@@ -126,7 +131,7 @@ addEventListener("mm-photo", e => {
 });
 
 /* ---------- кнопки тянутся за курсором ---------- */
-if (hover) $$(".btn").forEach(b => {
+if (hover && !P2) $$(".btn").forEach(b => {
   b.addEventListener("pointermove", e => { const r = b.getBoundingClientRect(); b.style.translate = `${((e.clientX - r.left) / r.width - .5) * 14}px ${((e.clientY - r.top) / r.height - .5) * 10}px`; });
   b.addEventListener("pointerleave", () => { b.style.translate = ""; });
 });
@@ -142,8 +147,9 @@ addEventListener("scene-go", e => {
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
   if (next) $$("img[loading=lazy]", next).forEach(i => { i.loading = "eager"; });
+  if (P2) return;
   fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero) land(wait);
 });
-if (here === hero) land(0);
+if (here === hero && !P2) land(0);
 const first = here && here.nextElementSibling; if (first) $$("img[loading=lazy]", first).forEach(i => { i.loading = "eager"; });
 })();

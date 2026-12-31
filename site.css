@@ -646,3 +646,5 @@ html:not(.deck) .flip{display:none}
 @media(max-width:339px){.past{font-size:14px;margin-top:6px}.p2 .nums{margin-top:8px;gap:5px}.p2 .nums .big{font-size:25px}.p2 .nums h3{font-size:12.5px}.p2 .nums li p{font-size:13.5px;line-height:1.25}}
 @media(min-width:760px) and (max-height:690px){.past{margin-top:8px;font-size:17px;max-width:none}.p2 .nums{margin-top:18px;gap:16px 5vw}.p2 .nums .big{font-size:80px}.p2 .nums li p{margin-top:3px}}
 @media(max-width:339px){.p2 .past+.nums{margin-bottom:-6px}.p2 .past+.nums li p{margin-top:0}.p2 .past{font-size:13px}}
+/* партнёры: слайд меняется, пока экран закрыт лентами */
+.deck.fx-on .p2 .scene.on{animation:swap .01s linear .46s both}.deck.fx-w .p2 .scene.on{animation-delay:.8s}@keyframes swap{from{opacity:0}to{opacity:1}}
