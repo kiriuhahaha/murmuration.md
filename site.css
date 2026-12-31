@@ -544,3 +544,9 @@ html:not(.deck) .flip{display:none}
 @media(max-width:759px){.who.has-stick{padding-bottom:92px}.who .duo img{width:min(100%,max(130px,100vh - 534px));width:min(100%,max(130px,100svh - 534px))}}
 @media(max-width:359px){.who .duo img{width:min(100%,max(130px,100svh - 560px))}}
 .who .pair .btn{display:none}@media(min-width:1100px){.who .pair .btn{display:inline-flex;margin-top:26px;box-shadow:0 0 0 2px var(--navy)}}
+/* 31.12: на слайде со скидкой настоящий сертификат −50% вместо вырезанной фигуры */
+.deal{display:block}.deal img{display:block;width:100%;border-radius:22px;object-fit:cover}
+@media(max-width:759px){.sale .deal{order:9;margin-top:14px}.sale .deal img{height:min(23vh,calc(100vh - 682px));height:min(23svh,calc(100svh - 682px));object-position:60% 42%}}
+@media(max-width:759px) and (max-height:779px){.sale .deal{display:none}}
+@media(min-width:760px){.sale .deal{position:absolute;z-index:1;right:7vw;top:50%;width:min(31vw,62vh);margin-top:calc(min(31vw,62vh)*-.58)}.sale .deal img{height:auto;aspect-ratio:1200/1466;border-radius:32px}.sale .steps{grid-template-columns:repeat(2,minmax(0,26.6vw));gap:22px}}
+@media(min-width:760px) and (max-aspect-ratio:1/1){.sale .deal{top:auto;bottom:5vh;width:44vw;margin:0}.sale .steps{grid-template-columns:minmax(0,40vw)}}
