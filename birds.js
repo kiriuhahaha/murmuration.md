@@ -102,6 +102,7 @@ const loop = now => {
 };
 const run = () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
 document.addEventListener("visibilitychange", run);
+addEventListener("mm-calm", e => { hold = Math.max(hold, performance.now() + e.detail); }); /* карусель крутится: телефон занят только ей */
 addEventListener("resize", resize);
 /* при смене экрана стая на миг тает и появляется в цветах нового блока */
 addEventListener("scene", e => {

@@ -27,17 +27,17 @@ const WORDS = {
 };
 const key = s => WORDS[s.id] ? s.id : s.matches(".trend") ? "trend" : "";
 const kind = (from, to, dir) => {
-  if (P2) { const s = dir > 0 ? to : from; return dir > 0 && key(s) ? "words" : s.matches(".crowd, .trend, [data-bg=orange]") ? "zip" : "rows"; }
-  if (hover && from.matches(".hero") && dir > 0) return "";          /* на компьютере здесь пролёт сквозь букву «О» */
-  if (dir > 0 && WORDS[to.id]) return "words";
-  const s = dir > 0 ? to : from;                                     /* назад тот же переход, только в другую сторону и без слов */
+  if (P2) { const s = dir > 0 ? to : from; return key(s) ? "words" : s.matches(".crowd, .trend, [data-bg=orange]") ? "zip" : "rows"; }
+  const s = dir > 0 ? to : from;                                     /* назад играет тот же самый переход, только в обратную сторону */
+  if (hover && (dir > 0 ? from : to).matches(".hero")) return "";   /* на компьютере здесь пролёт сквозь букву «О» */
+  if (WORDS[s.id]) return "words";
   return s.matches(".rest, .sale") || WORDS[s.id] ? "rows" : s.matches(".story, .faq, .hero + .scene") ? "cols" : "";
 };
 /* ленты только трёх главных цветов */
 const MAIN = ["lime", "orange", "blue"], pen = document.createElement("canvas").getContext("2d");
 let turn = 0;
-const bands = (type, to, dir) => {
-  const words = type === "words", text = words && WORDS[key(to)][ro() ? 1 : 0], n = words ? text.length : 5, zip = type === "zip", cols = zip || type === "cols";
+const bands = (type, s, dir) => {
+  const words = type === "words", text = words && WORDS[key(s)][ro() ? 1 : 0], n = words ? text.length : 5, zip = type === "zip", cols = zip || type === "cols";
   const total = words ? 2000 : phone ? 780 : 880, step = words ? 60 : 32, size = 100 / n, H = innerHeight / n, pad = phone ? 20 : innerWidth * .05; turn++;
   front.style.zIndex = words ? 10 : "";
   for (let i = 0; i < n; i++) {
@@ -142,13 +142,13 @@ addEventListener("scene-go", e => {
   const { from, to, dir } = e.detail;
   timers.forEach(clearTimeout); timers = []; front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w");
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, to, dir); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, dir > 0 ? to : from, dir); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
   if (next) $$("img[loading=lazy]", next).forEach(i => { i.loading = "eager"; });
   if (P2) return;
-  fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero) land(wait);
+  fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });
 if (here === hero && !P2) land(0);
 const first = here && here.nextElementSibling; if (first) $$("img[loading=lazy]", first).forEach(i => { i.loading = "eager"; });
