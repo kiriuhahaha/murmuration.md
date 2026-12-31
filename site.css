@@ -597,3 +597,6 @@ html:not(.deck) .flip{display:none}
 @media(min-width:760px){.rest .say.now{margin-top:clamp(16px,2.8vh,30px);padding-left:clamp(18px,1.5vw,28px);border-width:5px}}
 @media(max-width:759px) and (max-height:680px){.rest .say.now{margin-top:12px;padding-left:12px}.trace.rest .pic{height:17vh}}
 @media(max-width:759px){.rest .say.hot{margin-top:12px}}@media(max-width:759px) and (min-height:681px) and (max-height:780px){.trace.rest .pic{height:20vh}}@media(max-width:339px){.trace.rest .pic{height:15vh}}
+/* игрок с мячом на телефоне: кадр шире, поэтому мяч и стопы видны целиком при любой высоте рамки */
+@media(max-width:759px){.view .solo img{object-position:49% 50%}}
+@media(min-width:760px) and (max-aspect-ratio:1/1){.view{top:auto;height:auto;aspect-ratio:.72}.view .solo img{object-position:44% 50%}}
