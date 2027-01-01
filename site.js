@@ -316,7 +316,7 @@ if (deck) {
     addEventListener("scene", e => {
       clearTimeout(t); const k = scenes.indexOf(s);
       if (e.detail.el !== s) { if (Math.abs(scenes.indexOf(e.detail.el) - k) === 1) t = setTimeout(make, 1400); return; }
-      make(); t = setTimeout(() => { put(); v.currentTime = 0; const p = v.play(); if (p) p.then(() => { if (scenes[at] === s) v.classList.add("in"); }).catch(() => {}); }, root.classList.contains("fx-r") ? 2280 : root.classList.contains("fx-on") ? 1700 : 1300);
+      make(); t = setTimeout(() => { put(); v.currentTime = 0; const p = v.play(); if (p) p.then(() => { if (scenes[at] === s) v.classList.add("in"); }).catch(() => {}); }, root.classList.contains("fx-r") ? 2720 : root.classList.contains("fx-on") ? 1700 : 1300);
     });
     addEventListener("scene-go", e => { if (v && e.detail.from === s && e.detail.to !== s) { v.pause(); setTimeout(() => v.classList.remove("in"), 180); } });
     addEventListener("resize", () => setTimeout(put, 200)); addEventListener("mm-text", () => setTimeout(put, 60));

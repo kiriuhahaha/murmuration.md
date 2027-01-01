@@ -136,14 +136,14 @@ const flag = (() => {
   addEventListener("resize", () => { if (state === "ok") setTimeout(() => send(Object.assign(box(), { warm: 1 })), 400); });
   return { prep, stop, go, can: () => state === "ok" && !lite };
 })();
-/* ---------- «Выдохни»: шёлк из лент, на котором проступает фото и садится на своё место (silk.js) ---------- */
+/* ---------- «Выдохни»: шёлк из лент закрывает экран и собирается в карточку с видео (silk.js) ---------- */
 const silk = (() => {
   let cv = null, send = null, state = "", hide = 0, still = null, alive = false, turn = 0;
   const box = () => ({ w: innerWidth, h: innerHeight, px: Math.min(devicePixelRatio || 1, phone ? 1.5 : 1), n: phone ? 5 : 7 });
-  /* где фото стоит на слайде и как оно ложится на весь экран */
+  /* где кадр стоит на слайде */
   const plan = (s, back) => {
-    const b = box(), i = $(".pic", s), r = place(i, s), nw = +i.getAttribute("width"), nh = +i.getAttribute("height"), cs = getComputedStyle(i), [ox, oy] = cs.objectPosition.split(" ").map(v => parseFloat(v) / 100), k = Math.max(r.w / nw, r.h / nh), f = Math.max(b.w / nw, b.h / nh);
-    return Object.assign(b, { back, slot: [r.x, r.y, r.w, r.h], pic: [r.x + (r.w - nw * k) * ox, r.y + (r.h - nh * k) * oy, nw * k, nh * k], full: [(b.w - nw * f) * (b.w < b.h ? .16 : .5), (b.h - nh * f) * .15, nw * f, nh * f], rad: parseFloat(cs.borderTopLeftRadius) || 0, land: 1.16, end: back ? 1.75 : 2.15 });
+    const b = box(), i = $(".pic", s), r = place(i, s), nw = +i.getAttribute("width"), nh = +i.getAttribute("height"), cs = getComputedStyle(i), [ox, oy] = cs.objectPosition.split(" ").map(v => parseFloat(v) / 100), k = Math.max(r.w / nw, r.h / nh);
+    return Object.assign(b, { back, slot: [r.x, r.y, r.w, r.h], pic: [r.x + (r.w - nw * k) * ox, r.y + (r.h - nh * k) * oy, nw * k, nh * k], rad: parseFloat(cs.borderTopLeftRadius) || 0, land: 1.16, end: back ? 2 : 2.66 });
   };
   const prep = () => {
     if (state || lite || P2) return; const s = $(".scene.rest"), i = s && $(".pic", s); if (!i) return; state = "wait";
@@ -162,7 +162,7 @@ const silk = (() => {
     const m = plan(s, dir < 0 ? 1 : 0), v = $(".pv.in", s), run = () => { m.t0 = performance.timeOrigin + performance.now() + 16; send(m); }, me = ++turn;
     cv.style.visibility = "visible"; clearTimeout(hide); hide = setTimeout(stop, m.end * 1000 + 200);
     if (dir < 0 && v && v.readyState > 1 && window.createImageBitmap) createImageBitmap(v).then(x => { if (me !== turn) return; alive = true; send({ tex: x }); run(); }).catch(run); else run();
-    return dir < 0 ? open(660, 1180) : open(1120, 1560);
+    return dir < 0 ? open(1180, 1420) : open(1130, 1640);
   };
   return { prep, stop, go, can: () => state === "ok" && !lite };
 })();
@@ -267,7 +267,7 @@ addEventListener("scene-go", e => {
   timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); film.stop(); silk.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f", "fx-r");
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); root.classList.add("fx-m"); if (k === "words") root.classList.add("fx-w"); if (k === "sign") wait = film.go(); else if (k === "silk") { root.classList.add("fx-r"); wait = silk.go(dir > 0 ? to : from, dir); } else if (k === "flag") { root.classList.add("fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from, from); header(k === "flag" ? 1240 : wait); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); root.classList.add("fx-m"); if (k === "words") root.classList.add("fx-w"); if (k === "sign") wait = film.go(); else if (k === "silk") { root.classList.add("fx-r"); wait = silk.go(dir > 0 ? to : from, dir); } else if (k === "flag") { root.classList.add("fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from, from); header(k === "flag" ? 1240 : k === "silk" ? 1230 : wait); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
