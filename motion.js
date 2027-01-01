@@ -81,7 +81,7 @@ const fly = (s, wait) => {
   const x0 = -p[1] * innerWidth * (phone ? .9 : .75), y0 = innerHeight * .45;
   for (let i = 0; i < n; i++) {
     const last = i === n - 1, d = add(back, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px", borderRadius: cs.borderRadius, background: tint[i % tint.length] }, "card");
-    if (last) { const m = new Image(); m.src = img.currentSrc || img.src; m.alt = ""; m.style.objectFit = cs.objectFit; m.style.objectPosition = cs.objectPosition; d.append(m); }
+    if (last) { const m = new Image(); m.decoding = "sync"; m.src = img.currentSrc || img.src; m.alt = ""; m.style.objectFit = cs.objectFit; m.style.objectPosition = cs.objectPosition; d.append(m); }
     d.animate([{ transform: `translate3d(${x0}px,${y0}px,0) rotate(${p[1] * -26}deg) scale(.35)`, opacity: 1 }, { transform: `translate3d(${x0 * .32}px,${-r.h * .1}px,0) rotate(${p[1] * 8}deg) scale(.8)`, opacity: 1, offset: .42 }, { transform: "none", opacity: 1 }],
       { duration: dur, delay: wait + i * gap, easing: "cubic-bezier(.3,.1,.15,1)", fill: "both" });
   }
@@ -131,16 +131,16 @@ setInterval(() => {
 
 /* ---------- фото резидента меняется полосами ---------- */
 addEventListener("mm-photo", e => {
-  const { box, old } = e.detail, im = old && $("img", old); if (!im || !box.closest(".scene.on") || !im.complete || !im.naturalWidth) return;
+  const { box, old } = e.detail, src = old && $("canvas", old); if (!src || !box.closest(".scene.on")) return;
   $$(".strip", box).forEach(x => x.remove());
-  const n = phone ? 4 : 5, w = box.clientWidth, cs = getComputedStyle(im), src = im.currentSrc || im.src, all = [];
+  const n = phone ? 4 : 5, all = [], W = src.width;
   box.classList.add("slice");
   for (let i = 0; i < n; i++) {
-    const s = document.createElement("div"), m = new Image(); s.className = "strip"; s.style.left = i * 100 / n + "%"; s.style.width = 100 / n + .3 + "%";
-    m.src = src; m.alt = ""; m.style.width = w + "px"; m.style.left = -i * w / n + "px"; m.style.objectPosition = cs.objectPosition; s.append(m); box.insertBefore(s, $(".flip", box));
+    const s = document.createElement("canvas"), x = Math.floor(i * W / n), w = Math.min(W - x, Math.ceil(W / n) + 1); s.className = "strip"; s.width = w; s.height = src.height; s.style.left = x / W * 100 + "%"; s.style.width = w / W * 100 + "%";
+    s.getContext("2d").drawImage(src, -x, 0); box.insertBefore(s, $(".flip", box));
     s.animate([{ transform: "none" }, { transform: `translate3d(0,${i % 2 ? 101 : -101}%,0)` }], { duration: 640, delay: i * 55, easing: BOTH, fill: "both" }); all.push(s);
   }
-  const now = $("picture.on img", box); if (now) now.animate([{ scale: "1.18" }, { scale: "1" }], { duration: 1100, easing: OUT });
+  const now = $("picture.on canvas", box); if (now) now.animate([{ scale: "1.18" }, { scale: "1" }], { duration: 1100, easing: OUT });
   setTimeout(() => { all.forEach(x => x.remove()); if (!$(".strip", box)) box.classList.remove("slice"); }, 640 + n * 55 + 30);
 });
 

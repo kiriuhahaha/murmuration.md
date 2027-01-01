@@ -231,6 +231,17 @@ if (deck) {
   const tales = $(".tales");
   if (tales) {
     const li = [...tales.children], bars = $(".bars"), view = $$(".view picture");
+    /* фото заранее нарисованы на холстах: при смене показываются сразу, браузеру не нужно заново их раскрывать */
+    const draw = q => {
+      const im = $("img", q), w = q.clientWidth, h = q.clientHeight; if (!w || !h || !im.complete || !im.naturalWidth) return;
+      const k = Math.min(devicePixelRatio || 1, 2), cv = $("canvas", q) || document.createElement("canvas"), W = Math.round(w * k), H = Math.round(h * k), id = im.currentSrc + W + "x" + H;
+      if (cv.dataset.id === id) return; cv.dataset.id = id; cv.width = W; cv.height = H;
+      const z = Math.max(W / im.naturalWidth, H / im.naturalHeight), [px, py] = getComputedStyle(im).objectPosition.split(" ").map(v => parseFloat(v) / 100), c = cv.getContext("2d"); c.imageSmoothingQuality = "high";
+      c.drawImage(im, (W - im.naturalWidth * z) * px, (H - im.naturalHeight * z) * py, im.naturalWidth * z, im.naturalHeight * z); if (!cv.parentNode) q.append(cv); q.classList.add("drawn");
+    };
+    let later = 0; const all = () => view.forEach((q, n) => { const im = $("img", q); (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => setTimeout(() => draw(q), n * 60)); });
+    view.forEach(q => { $("img", q).addEventListener("load", () => draw(q)); });
+    addEventListener("resize", () => { clearTimeout(later); later = setTimeout(all, 300); }); if (document.readyState === "complete") setTimeout(all, 1200); else addEventListener("load", () => setTimeout(all, 1200));
     bars.innerHTML = li.map((x, n) => `<button type="button" aria-label="${n + 1}"><i></i></button>`).join("");
     /* полоски: сами идут ровно; если листает человек, полоска мягко доезжает с того места, где была, и следующая подхватывает движение */
     const b = [...bars.children], line = b.map(x => x.firstChild), calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
