@@ -143,7 +143,7 @@ const silk = (() => {
   /* где фото стоит на слайде и как оно ложится на весь экран */
   const plan = (s, back) => {
     const b = box(), i = $(".pic", s), r = place(i, s), nw = +i.getAttribute("width"), nh = +i.getAttribute("height"), cs = getComputedStyle(i), [ox, oy] = cs.objectPosition.split(" ").map(v => parseFloat(v) / 100), k = Math.max(r.w / nw, r.h / nh), f = Math.max(b.w / nw, b.h / nh);
-    return Object.assign(b, { back, slot: [r.x, r.y, r.w, r.h], pic: [r.x + (r.w - nw * k) * ox, r.y + (r.h - nh * k) * oy, nw * k, nh * k], full: [(b.w - nw * f) * (b.w < b.h ? .1 : .5), (b.h - nh * f) * .42, nw * f, nh * f], rad: parseFloat(cs.borderTopLeftRadius) || 0, land: 1.16, end: back ? 1.75 : 2.15 });
+    return Object.assign(b, { back, slot: [r.x, r.y, r.w, r.h], pic: [r.x + (r.w - nw * k) * ox, r.y + (r.h - nh * k) * oy, nw * k, nh * k], full: [(b.w - nw * f) * (b.w < b.h ? .23 : .5), (b.h - nh * f) * .42, nw * f, nh * f], rad: parseFloat(cs.borderTopLeftRadius) || 0, land: 1.16, end: back ? 1.75 : 2.15 });
   };
   const prep = () => {
     if (state || lite || P2) return; const s = $(".scene.rest"), i = s && $(".pic", s); if (!i) return; state = "wait";
