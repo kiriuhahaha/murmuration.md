@@ -198,16 +198,17 @@ if (deck) {
   let layer = 0, busy = 0; const touch = matchMedia("(hover:none)").matches;
   /* главная кнопка меняется незаметно: пока экран открыт, она стоит на месте, а подмена идёт, когда ленты закрыли всё.
      Где экран не закрывается (стая на первом экране), старая кнопка гаснет вместе со своим экраном, новая проявляется вместе с новым */
+  /* на компьютере кнопка в шапке есть везде, кроме первого и последнего слайда: там уже стоит своя */
   let undo = null;
   const pass = (to, dir) => {
-    const has = to.classList.contains("has-stick"), was = stick.classList.contains("show"), set = () => { stick.classList.toggle("show", has); stick.classList.toggle("ring", /white|lime/.test(to.dataset.bg)); };
+    const high = innerWidth >= 1100, k = scenes.indexOf(to), has = high ? k > 0 && k < scenes.length - 1 : to.classList.contains("has-stick"), was = stick.classList.contains("show"), set = () => { stick.classList.toggle("show", has); stick.classList.toggle("ring", /white|lime/.test(to.dataset.bg)); };
     if (undo) undo();
     if (!dir) return set();
-    const under = root.classList.contains("fx-m"), sc = under ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : 0, high = innerWidth >= 1100;
+    const under = root.classList.contains("fx-m"), sc = under ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : 0;
     let run = null, job = 0;
     undo = () => { undo = null; clearTimeout(job); if (run) run.cancel(); stick.classList.remove("now"); set(); };
     if (under) { stick.classList.add("now"); job = setTimeout(() => undo && undo(), sc); return; }
-    if (high || was === has) { undo = null; return set(); }
+    if (was === has) { undo = null; return set(); }
     stick.classList.add("now", "show"); const late = root.classList.contains("fx-s") ? 900 : 260;
     run = stick.animate(has ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: has ? 450 : 260, delay: has ? late : 0, easing: "ease", fill: "both" });
     job = setTimeout(() => undo && undo(), has ? late + 460 : 270);
