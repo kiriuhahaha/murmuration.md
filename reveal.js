@@ -62,8 +62,7 @@ PLAN.forEach(([sel, swap, make]) => {
   /* шаг внутри слайда: вперёд и назад одинаково */
   s.turnStep = d => {
     const k = at + d; if (k < 0 || k >= list.length || (!swap && d < 0)) return false;
-    s.style.setProperty("--bd", d); s.style.setProperty("--t1", swap ? ".2s" : ".06s"); paint(k);
-    dispatchEvent(new CustomEvent("mm-beat", { detail: { name: swap ? "swap" : "tile", dir: d, n: k, el: list[k][list[k].length - 1] } })); return true;
+    s.style.setProperty("--bd", d); s.style.setProperty("--t1", swap ? ".2s" : ".06s"); paint(k); return true;
   };
   addEventListener("scene", e => {
     if (e.detail.el !== s) return;

@@ -468,7 +468,7 @@ if (fan && deck) {
     li[f].classList.add("front"); shown = f;
     tabs.forEach((x, n) => x.forEach(b => { b.tabIndex = n === f ? 0 : -1; }));
     cap.innerHTML = $(".cap", own[f % own.length]).innerHTML;
-    const d = was > pos ? -1 : 1; paint(d); if (!away && rolling) dispatchEvent(new CustomEvent("mm-beat", { detail: { name: "card", dir: d } }));
+    const d = was > pos ? -1 : 1; paint(d);
     if (cap.animate && !away) cap.animate([{ transform: `translate3d(${d * 60}px,0,0)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, easing: "cubic-bezier(.16,1,.3,1)" });
   };
   const tick = now => {
