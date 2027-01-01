@@ -264,6 +264,7 @@ if (deck) {
   /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?», «Что есть у резидента», карусель (колесо, палец, клавиши). Вопросы открываются только нажатием */
   const inner = dir => {
     if (performance.now() < busy) return true;
+    const fl = scenes[at].flow; if (dir > 0 && fl && !fl.full()) { fl.step(); busy = performance.now() + 240; return true; }
     const f = scenes[at].turnStep;
     if (!f || !f(dir)) return false;
     busy = performance.now() + 420; return true;
@@ -274,22 +275,32 @@ if (deck) {
     if (e.ctrlKey) return;
     const d = e.deltaY, dir = d > 0 ? 1 : -1, t = performance.now(), gap = t - lastT, fresh = gap > 140 || Math.abs(d) > lastD * 1.6;
     lastT = t; lastD = Math.abs(d);
-    if (!edge(dir)) { busy = Math.max(busy, t + 260); return; }
-    e.preventDefault();
+    /* текст слайда появляется вместе с прокруткой (reveal.js). Пока он не показан весь, следующий слайд ждёт */
+    const fl = scenes[at].flow, feed = d > 0 && fl && !fl.full() && t >= busy;
+    if (feed) fl.push(d * (e.deltaMode === 1 ? 40 : 1));
+    if (!edge(dir)) { if (!feed) busy = Math.max(busy, t + 260); return; }
+    e.preventDefault(); if (feed) { if (fl.full()) busy = t + 260; return; }
     if (scenes[at].wheelRing && t >= busy) { if (!scenes[at].wheelRing(d * (e.deltaMode === 1 ? 40 : 1), gap > 160)) go(at + dir); return; }
     if (Math.abs(d) <= 3 || !fresh || t < busy) return;
     if (!inner(dir)) go(at + dir);
   }, { passive: false });
   /* палец */
-  let sy = null, sx = 0, used = false;
-  addEventListener("touchstart", e => { used = false; if (e.touches.length > 1) { sy = null; return; } sy = e.touches[0].clientY; sx = e.touches[0].clientX; }, { passive: true });
+  let sy = null, sx = 0, used = false, fy = 0, ft = 0, fv = 0, fed = false;
+  addEventListener("touchstart", e => { used = false; if (e.touches.length > 1) { sy = null; return; } sy = e.touches[0].clientY; sx = e.touches[0].clientX; fy = sy; ft = performance.now(); fv = 0; fed = false; }, { passive: true });
   addEventListener("touchmove", e => {
     if (sy === null || used || e.touches.length > 1) return;
     const dy = sy - e.touches[0].clientY, dx = sx - e.touches[0].clientX, dir = dy > 0 ? 1 : -1;
-    if (Math.abs(dx) > Math.abs(dy) || !edge(dir)) return;
+    if (Math.abs(dx) > Math.abs(dy)) return;
+    const fl = scenes[at].flow, n = performance.now(), y = e.touches[0].clientY;
+    if (fl && dir > 0 && n >= busy && (fed || !fl.full())) {
+      const m = fy - y; fv = fv * .6 + m / Math.max(8, n - ft) * .4; fy = y; ft = n; fed = true; if (m > 0) fl.push(m);
+      if (edge(dir)) { if (e.cancelable) e.preventDefault(); return; }
+    }
+    if (!edge(dir) || fed) return;
     if (e.cancelable) e.preventDefault();
     if (Math.abs(dy) > 34) { used = true; if (!inner(dir)) go(at + dir); }
   }, { passive: false });
+  addEventListener("touchend", () => { const fl = scenes[at].flow; if (fed && fl && !fl.full() && fv > 0) fl.push(Math.min(fv, 2.5) * 190); if (fed) busy = Math.max(busy, performance.now() + 120); fed = false; }, { passive: true });
   addEventListener("keydown", e => {
     if (/INPUT|TEXTAREA|VIDEO/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
     const btn = /BUTTON|A|SUMMARY/.test(e.target.tagName), k = e.key;
