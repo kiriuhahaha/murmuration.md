@@ -1,5 +1,5 @@
 /* Звуки к движению. Это нарезки настоящих записей (папка snd/, источники в snd/README.md): ткань, бумага, дерево, мяч, крылья.
-   Включаются только по кнопке с динамиком, выбор запоминается. Файлы скачиваются, только когда звук включили. */
+   Включаются только по кнопке с динамиком, выбор запоминается. Записи (snd/samples.js) скачиваются, только когда звук включили. */
 (() => {
 "use strict";
 const root = document.documentElement, AC = window.AudioContext || window.webkitAudioContext; if (!root.classList.contains("deck") || !AC) return;
@@ -9,7 +9,9 @@ const SET = { lenta: ["lenta1", "lenta2", "lenta3"], list: ["list1", "list2", "l
 let on = false, A = null, out = null, load = null, live = [], step = 0, job = 0; const buf = {}, turn = {};
 try { on = localStorage.getItem("mm-snd") === "1"; } catch (e) {}
 const build = () => { A = new AC(); out = A.createGain(); out.gain.value = .9; out.connect(A.destination); };
-const fetchAll = () => load || (load = Promise.all([...new Set(Object.values(SET).flat())].map(n => fetch("snd/" + n + ".wav").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => A.decodeAudioData(b, ok, no))).then(b => { buf[n] = b; }).catch(() => {}))));
+const fetchAll = () => load || (load = new Promise((ok, no) => { const x = document.createElement("script"); x.src = "snd/samples.js"; x.onload = ok; x.onerror = no; document.head.append(x); })
+  .then(() => Promise.all(Object.entries(window.MMSamples).map(([n, b64]) => new Promise((ok, no) => A.decodeAudioData(Uint8Array.from(atob(b64), c => c.charCodeAt(0)).buffer, ok, no)).then(b => { buf[n] = b; }))))
+  .catch(() => { load = null; }));
 const play = (name, at = 0, loud = 1, rate = 1) => {
   const k = turn[name] = ((turn[name] ?? -1) + 1) % SET[name].length, b = buf[SET[name][k]]; if (!b) return;
   const s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = loud;
