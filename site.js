@@ -181,7 +181,7 @@ const fit = () => $$("[data-fit]").forEach(el => {
   if (crew && row && box.contains(crew) && innerWidth > 759) box.style.setProperty("--free", Math.max(120, box.clientHeight - $(".ribbon", box).offsetHeight - row.offsetTop - row.offsetHeight - 14) + "px");
 });
 
-let go = () => {}, jump = i => scenes[i] && scenes[i].scrollIntoView();
+let go = () => {}, jump = i => { if (scenes[i]) scenes[i].scrollIntoView(); return 0; };
 const leaf = d => go(at + d);   /* соседний экран */
 if (deck) {
   root.classList.add("deck", "still");
@@ -189,13 +189,13 @@ if (deck) {
   bg.className = "bg"; bg.innerHTML = "<i></i><i></i>"; document.body.prepend(bg);
   dots.className = "dots"; dots.setAttribute("aria-label", "Экраны");
   scenes.forEach((s, i) => {
-    const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", String(i + 1)); b.onclick = () => go(i); dots.append(b);
+    const b = document.createElement("button"); b.type = "button"; b.setAttribute("aria-label", String(i + 1)); b.onclick = () => visit(i); dots.append(b);
     $$(".rise", s).forEach((r, k) => r.style.setProperty("--n", k));
   });
   document.body.append(dots);
   const COLORS = { navy: "#13162c", blue: "#0635FF", lime: "#D9FF0B", white: "#F7F8FF", orange: "#FC6728" };
   const sheet = document.body.classList.contains("p2"); /* страница партнёров: новый экран целиком накрывает старый */
-  let layer = 0, busy = 0; const touch = matchMedia("(hover:none)").matches;
+  let layer = 0, busy = 0, want = 0; const touch = matchMedia("(hover:none)").matches;
   /* главная кнопка меняется незаметно: пока экран открыт, она стоит на месте, а подмена идёт, когда ленты закрыли всё.
      Где экран не закрывается (стая на первом экране), старая кнопка гаснет вместе со своим экраном, новая проявляется вместе с новым */
   /* на компьютере кнопка в шапке есть везде, кроме первого и последнего слайда: там уже стоит своя */
@@ -213,33 +213,52 @@ if (deck) {
     run = stick.animate(has ? [{ opacity: 0 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], { duration: has ? 450 : 260, delay: has ? late : 0, easing: "ease", fill: "both" });
     job = setTimeout(() => undo && undo(), has ? late + 460 : 270);
   };
-  const show = (i, dir) => {
+  const mark = i => [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
+  const show = (i, dir, far = false, menu = false) => {
     const s = scenes[i], old = scenes[at], [a, b] = bg.children;
     root.style.setProperty("--dir", dir);
-    dispatchEvent(new CustomEvent("scene-go", { detail: { from: old, to: s, dir } }));
+    dispatchEvent(new CustomEvent("scene-go", { detail: { from: old, to: s, dir, far, menu } }));
     if (dir && old !== s) { scenes.forEach(x => x.classList.remove("gone")); s.getBoundingClientRect(); old.classList.add("gone"); setTimeout(() => old.classList.remove("gone"), 900); }
     scenes.forEach((x, k) => { x.classList.toggle("on", k === i); x.inert = k !== i; if (k !== i) x.setAttribute("aria-hidden", "true"); else x.removeAttribute("aria-hidden"); });
-    s.scrollTop = dir < 0 ? s.scrollHeight : 0;
+    s.scrollTop = dir < 0 && !far ? s.scrollHeight : 0;
     /* новый цвет проявляется поверх старого, поэтому границы между блоками не видно */
     const up = layer ? a : b, down = layer ? b : a; layer ^= 1;
     up.style.background = COLORS[s.dataset.bg]; up.style.zIndex = 1; down.style.zIndex = 0; up.classList.add("on");
     setTimeout(() => { if (up.style.zIndex === "1") down.classList.remove("on"); }, 700);
     /* когда экран закрыт полосами или стаей, цвет шапки меняется под ними */
     setTimeout(() => { root.dataset.tone = s.dataset.tone; root.classList.toggle("solo", i > 0); }, !dir ? 0 : root.classList.contains("fx-m") ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : root.classList.contains("fx-w") ? 520 : root.classList.contains("fx-on") ? 300 : !sheet ? 260 : dir > 0 ? 470 : 150);
-    [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
+    mark(i);
     if (stick) pass(s, dir);
     $$("video[controls]").forEach(v => v.pause());
     if (ribbon) ribbon.classList.toggle("off", i !== 0);
     at = i; root.dataset.at = i;
-    dispatchEvent(new CustomEvent("scene", { detail: { dir, tone: s.dataset.tone, el: s } }));
+    dispatchEvent(new CustomEvent("scene", { detail: { dir, far, tone: s.dataset.tone, el: s } }));
   };
   go = i => {
     const t = performance.now();
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
-    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.matches(".fx-s,.fx-m") ? parseFloat(root.style.getPropertyValue("--sw")) * 1000 + 300 : root.classList.contains("fx-w") ? 1500 : 860); return true;
+    clearTimeout(want); move(i, false, false); return true;
   };
-  /* из меню: слайд меняется сразу, пока меню закрывает экран */
-  jump = i => { if (i === at || !scenes[i]) return; busy = performance.now() + 700; show(i, 0); };
+  const move = (i, far, menu) => {
+    const t = performance.now(), sw = () => parseFloat(root.style.getPropertyValue("--sw")) * 1000;
+    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1, far, menu);
+    if (root.classList.contains("fx-on")) busy = t + (far ? sw() + 400 : root.matches(".fx-s,.fx-m") ? sw() + 300 : root.classList.contains("fx-w") ? 1500 : 860);
+  };
+  /* точки, меню и кнопки ведут на любой слайд. Если нажали посреди перехода, он спокойно доигрывает, и сразу едем на последний выбранный */
+  const visit = (i, menu = false) => {
+    if (!scenes[i]) return;
+    clearTimeout(want); const left = busy - performance.now();
+    if (left > 0) { mark(i); want = setTimeout(() => visit(i, menu), left + 10); return; }
+    if (i === at) return mark(i);
+    move(i, menu || Math.abs(i - at) > 1, menu);
+  };
+  /* из меню: ленты закрывают и само меню. Возвращает, через сколько его можно убрать незаметно */
+  jump = i => {
+    if (i === at || !scenes[i]) return 0;
+    clearTimeout(want); show(i, i > at ? 1 : -1, true, true); const v = k => parseFloat(root.style.getPropertyValue(k)) * 1000;
+    if (root.classList.contains("fx-m")) { busy = performance.now() + v("--sw") + 400; return v("--sc"); }
+    busy = performance.now() + 700; return 0;
+  };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
   /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?», «Что есть у резидента», карусель (колесо, палец, клавиши). Вопросы открываются только нажатием */
   const inner = dir => {
@@ -274,14 +293,14 @@ if (deck) {
     if (/INPUT|TEXTAREA|VIDEO/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
     const btn = /BUTTON|A|SUMMARY/.test(e.target.tagName), k = e.key;
     const to = k === "ArrowDown" || k === "PageDown" || (k === " " && !btn) ? at + 1 : k === "ArrowUp" || k === "PageUp" ? at - 1 : k === "Home" ? 0 : k === "End" ? scenes.length - 1 : null;
-    if (to !== null) { e.preventDefault(); if (/Home|End/.test(k) || !inner(to > at ? 1 : -1)) go(to); }
+    if (to !== null) { e.preventDefault(); if (/Home|End/.test(k)) visit(to); else if (!inner(to > at ? 1 : -1)) go(to); }
   });
   /* на маленьком экране содержимое уезжает под шапку: на это время шапка прячется */
   scenes.forEach(s => s.addEventListener("scroll", () => root.classList.toggle("under", scenes[at].scrollTop > 24), { passive: true }));
   addEventListener("scene", () => root.classList.toggle("under", scenes[at].scrollTop > 24));
   const byHash = h => scenes.findIndex(s => "#" + s.id === h);
-  document.addEventListener("click", e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; const i = byHash(a.getAttribute("href")); if (i > -1) { e.preventDefault(); go(i); } });
-  addEventListener("hashchange", () => { const i = byHash(location.hash); if (i > -1) go(i); });
+  document.addEventListener("click", e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; const i = byHash(a.getAttribute("href")); if (i > -1) { e.preventDefault(); visit(i); } });
+  addEventListener("hashchange", () => { const i = byHash(location.hash); if (i > -1) visit(i); });
   const first = byHash(location.hash);
   show(first > 0 ? first : 0, 0);
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("still")));
@@ -298,7 +317,11 @@ if (deck) {
       if (on) $$("[data-go]", nav).forEach(x => +x.dataset.go === (deck ? at : -1) ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current"));
     };
     b.addEventListener("click", () => set(!root.classList.contains("mo")));
-    nav.addEventListener("click", e => { const x = e.target.closest("[data-go]"); if (!x) return; set(false); jump(+x.dataset.go); b.focus({ preventScroll: true }); });
+    nav.addEventListener("click", e => { const x = e.target.closest("[data-go]"); if (!x) return; if (root.classList.contains("mo-x")) return;
+      const ms = jump(+x.dataset.go); if (!ms) { set(false); return b.focus({ preventScroll: true }); }
+      /* меню исчезает под лентами */
+      root.classList.add("mo-x"); setTimeout(() => { set(false); clearTimeout(t); root.classList.remove("mo-v"); b.focus({ preventScroll: true }); b.getBoundingClientRect(); setTimeout(() => root.classList.remove("mo-x"), 60); }, ms);
+    });
     /* на телефоне в шапке виден только текущий язык, нажатие открывает меню, где есть все три */
     $(".top .lang").addEventListener("click", e => { if (innerWidth < 760 && !root.classList.contains("mo")) { e.stopPropagation(); set(true); } }, true);
     /* пока меню открыто, слайды под ним не листаются */

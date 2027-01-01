@@ -87,6 +87,50 @@ const bands = (type, s, from) => {
   later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 160);
   return open(words ? 860 : phone ? 680 : 710, words ? 1960 : phone ? 880 : 940);
 };
+/* ---------- прыжок через несколько слайдов: по точкам, из меню, по кнопкам ----------
+   ленты закрывают экран, сверху вниз пролетают названия пропущенных слайдов, последним приходит нужное,
+   и, пока ленты уходят, оно само садится на место заголовка нового слайда */
+const PAD = () => phone ? 20 : innerWidth * .05;
+let held = null;
+const leap = (from, to, dir, menu) => {
+  const all = $$("main .scene"), a = all.indexOf(from), b = all.indexOf(to), name = i => { const x = $(`.menu [data-go="${i}"]`); return x ? x.textContent.trim() : ""; };
+  const total = 1720, step = 28, cover = .3, leave = .7, n = 5, set = MAIN.filter(c => c !== from.dataset.bg); turn++;
+  front.style.zIndex = menu ? 60 : 10;
+  for (let i = 0; i < n; i++) fall(i, n, C[set[(i + turn) % set.length]], { total, delay: i * step, cover, leave: leave + .02 });
+  for (let i = 0; i < n; i++) fall(i, n, C.blue, { total: total - 110, delay: 110 + i * step, cover: .28, leave: leave - .03 });
+  /* не больше пяти названий, иначе глаз не успевает */
+  let skip = []; for (let i = b - dir; i !== a && i >= 0 && i < all.length; i -= dir) skip.push(name(i)); skip = skip.filter(Boolean); if (lite) skip = []; while (skip.length > 5) skip.splice(skip.length >> 1, 1);
+  const H = innerHeight, room = innerWidth - PAD() * 2, row = H * (phone ? .17 : .24), T0 = 400, T1 = 1130, T2 = 1190, T3 = 1830, ride = "cubic-bezier(.3,.1,.12,1)", way0 = (skip.length + 1) * row + H * .2; let way = way0, low = 0;
+  const h = $("h2", to), real = h && !$("[data-fit]", h) && h.offsetWidth > 0;
+  if (real) {
+    const cs = getComputedStyle(h), r = place(h, to); r.y += to.scrollTop; const size = parseFloat(cs.fontSize), box = add(front, { left: 0, top: 0, width: r.w + "px", transformOrigin: "0 0" }, "goal");
+    const put = color => { const c = add(box, { color, fontSize: size + "px", lineHeight: cs.lineHeight, letterSpacing: cs.letterSpacing, textTransform: cs.textTransform, whiteSpace: cs.whiteSpace, textAlign: cs.textAlign }); c.innerHTML = h.innerHTML; return c; };
+    const one = put(C.lime), two = put(cs.color), q = one.getBoundingClientRect(), tw = Math.max(1, ...$$(".w", one).map(w => w.getBoundingClientRect().right - q.left)), th = q.height;
+    /* буквы рисуем сразу крупными, а на место они уменьшаются: так они всегда чёткие */
+    const z = Math.max(1, Math.min(1.7, room / tw, H * .6 / th)); box.style.width = r.w * z + "px"; [one, two].forEach(c => { c.style.fontSize = size * z + "px"; if (cs.lineHeight !== "normal") c.style.lineHeight = parseFloat(cs.lineHeight) * z + "px"; if (cs.letterSpacing !== "normal") c.style.letterSpacing = parseFloat(cs.letterSpacing) * z + "px"; });
+    low = Math.max(0, th * z / 2 - row * .45); way = way0 + low;
+    const x0 = PAD(), y0 = (H - th * z) / 2, D = T3 - T0, at = (x, y, s) => `translate3d(${x}px,${y}px,0) scale(${s})`;
+    box.animate([{ transform: at(x0, y0 - way, 1), easing: ride }, { transform: at(x0, y0, 1), offset: (T1 - T0) / D, easing: "linear" }, { transform: at(x0, y0, 1), offset: (T2 - T0) / D, easing: "cubic-bezier(.55,0,.15,1)" }, { transform: at(r.x, r.y, 1 / z) }], { duration: D, delay: T0, fill: "both" });
+    one.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: T2 + 200, fill: "both" }); two.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: T2 + 200, fill: "both" });
+    /* настоящий заголовок ждёт, пока его копия сядет ровно на него */
+    held = h.animate([{ opacity: 0 }, { opacity: 0 }], { duration: T3 + 20 }); root.classList.add("fx-j");
+  } else {
+    const t = name(b), w = add(front, { left: PAD() + "px", color: C.lime }, "say-l"); pen.font = '700 100px "Benzin"';
+    const px = Math.min(H * .2, room / (pen.measureText(t.toUpperCase()).width / 100) * .97); Object.assign(w.style, { fontSize: px + "px", top: H / 2 - px / 2 + "px", height: px + "px" }); w.textContent = t;
+    w.animate([{ transform: `translate3d(0,${-way}px,0)` }, { transform: "none" }], { duration: T1 - T0, delay: T0, easing: ride, fill: "both" });
+    w.animate([{ transform: "none", opacity: 1 }, { transform: `translate3d(0,${H * .3}px,0)`, opacity: 0 }], { duration: 320, delay: T2, easing: "cubic-bezier(.5,0,.6,1)", fill: "forwards" });
+  }
+  later(() => { front.replaceChildren(); front.style.zIndex = ""; }, 2010);
+  /* пропущенные: белые и полупрозрачные, проносятся мимо и гаснут, когда нужное встало */
+  skip.forEach((t, k) => {
+    pen.font = '700 100px "Benzin"'; const px = Math.min(phone ? 34 : innerWidth * .05, room / (pen.measureText(t).width / 100) * .97), y = H / 2 + low + (k + 1) * row - px / 2;
+    const x = add(front, { top: y + "px", height: px + "px", left: PAD() + "px", color: C.white, fontSize: px + "px", textTransform: "none" }, "say-l"); x.textContent = t;
+    x.animate([{ transform: `translate3d(0,${-way}px,0)` }, { transform: "none" }], { duration: T1 - T0, delay: T0, easing: ride, fill: "both" });
+    x.animate([{ opacity: 0 }, { opacity: .5, offset: .18 }, { opacity: .5, offset: .45 }, { opacity: 0 }], { duration: T1 - T0, delay: T0, fill: "both" });
+  });
+  return open(660, 1480);
+};
+
 /* ---------- «Кто такой резидент»: знак растёт на весь экран (film.js, отдельный поток) ---------- */
 const film = (() => {
   let cv = null, send = null, state = "", hide = 0; const end = 2000;
@@ -253,9 +297,13 @@ const ahead = s => [s.nextElementSibling, s.previousElementSibling].forEach(x =>
   idle(() => $$("img", x).forEach(i => { if (i.offsetParent === null) return; i.loading = "eager"; if (i.decode) i.decode().catch(() => {}); }));
   const deep = x === s.nextElementSibling ? x : s; if (!P2 && $$("main .scene").indexOf(s) > 0) idle(film.prep); if (!P2 && $$("main .scene").indexOf(s) < 4) idle(silk.prep); if (!P2 && $$("main .scene").indexOf(s) > 2) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][tongue()] : null, deep.dataset.bg)); }
 });
+/* открыл меню или навёл на точки: фото всех слайдов начинают загружаться заранее */
+const fetchAll = () => $$("main img[loading=lazy]").forEach(i => { i.loading = "eager"; });
+[$(".burger"), $(".dots")].forEach(x => x && ["pointerenter", "click", "focusin"].forEach(k => x.addEventListener(k, fetchAll, { once: true })));
 addEventListener("scene-go", e => {
-  const { from, to, dir } = e.detail;
-  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); film.stop(); silk.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f", "fx-r");
+  const { from, to, dir, far, menu } = e.detail;
+  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); film.stop(); silk.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f", "fx-r", "fx-j"); if (held) { held.cancel(); held = null; }
+  if (far && dir) { flown = false; root.classList.add("fx-on", "fx-m"); wait = leap(from, to, dir, menu); header(wait); if (seen++ < 2) watch(); return; }
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
   wait = 60; if (k) { root.classList.add("fx-on"); root.classList.add("fx-m"); if (k === "words") root.classList.add("fx-w"); if (k === "sign") wait = film.go(); else if (k === "silk") { root.classList.add("fx-r"); wait = silk.go(dir > 0 ? to : from, dir); } else if (k === "flag") { root.classList.add("fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from, from); header(k === "flag" ? 1240 : k === "silk" ? 1230 : wait); if (seen++ < 2) watch(); }
@@ -265,7 +313,7 @@ addEventListener("scene", e => {
   dispatchEvent(new CustomEvent("mm-calm", { detail: wait + 700 }));
   clearTimeout(soon); soon = setTimeout(() => ahead(s), wait + 1500);
   if (P2) return;
-  if (!(root.classList.contains("fx-f") && s.matches(".trace")) && !(root.classList.contains("fx-r") && s.matches(".rest"))) fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
+  if (!(root.classList.contains("fx-f") && s.matches(".trace")) && !(root.classList.contains("fx-r") && s.matches(".rest"))) fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0 && !e.detail.far) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });
 
 /* ---------- первое открытие ---------- */

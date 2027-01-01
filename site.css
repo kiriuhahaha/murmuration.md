@@ -755,3 +755,7 @@ html:not(.deck) .flip{display:none}
 .brand .nm{transition:opacity .35s}.solo .brand .nm{opacity:0}
 @media(min-width:1100px){.deck .stick{right:calc(var(--pad) + 380px);top:20px}}
 @media(prefers-reduced-motion:reduce){.menu,.menu li,.mcta,.mlnk{transition:none!important}}
+/* прыжок через несколько слайдов: название садится на место заголовка */
+.fx .goal{position:absolute;will-change:transform}.fx .goal>div{position:absolute;left:0;top:0;width:100%;font-family:"Benzin",sans-serif;font-weight:700;will-change:opacity}.deck .fx .goal .w>span{opacity:1!important;animation:none!important}
+.deck.fx-j .on h2,.deck.fx-j .on h2.rise{transition:none}.deck.fx-j .on h2 .w>span{opacity:1;animation:none}
+.mo-x .menu,.mo-x .menu *,.mo-x .top,.mo-x .top *{transition:none!important}.mo-x .menu{pointer-events:none}
