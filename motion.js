@@ -35,34 +35,35 @@ const swarm = (from, to, dir) => {
   return r ? r.open : 0;
 };
 const kind = (from, to, dir) => {
-  if (P2) { const s = dir > 0 ? to : from; return key(s) ? "words" : s.matches(".crowd, .trend, [data-bg=orange]") ? "zip" : "rows"; }
-  const s = dir > 0 ? to : from;                                     /* назад играет тот же самый переход, только в обратную сторону */
+  const s = dir > 0 ? to : from; if (P2) return key(s) ? "words" : "cols";   /* назад играет тот же самый переход */
   if (hover && (dir > 0 ? from : to).matches(".hero")) return "";   /* на компьютере здесь пролёт сквозь букву «О» */
-  if (WORDS[s.id]) return "words";
-  return s.matches(".rest, .sale") || WORDS[s.id] ? "rows" : s.matches(".story, .faq, .hero + .scene") ? "cols" : "";
+  return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : "";
 };
-/* ленты только трёх главных цветов */
+/* ленты только трёх главных цветов. Всегда вертикальные и всегда падают сверху вниз, вперёд и назад одинаково:
+   закрыли старый кадр, ушли вниз, и за ними сверху вниз открылся новый */
 const MAIN = ["lime", "orange", "blue"], pen = document.createElement("canvas").getContext("2d");
 let turn = 0;
-const bands = (type, s, dir) => {
-  const words = type === "words", text = words && WORDS[key(s)][ro() ? 1 : 0], n = words ? text.length : 5, zip = type === "zip", cols = zip || type === "cols";
-  const total = words ? 2000 : phone ? 780 : 880, step = words ? 60 : 32, size = 100 / n, H = innerHeight / n, pad = phone ? 20 : innerWidth * .05; turn++;
+const fall = (i, n, color, o) => {
+  const b = add(front, { left: i * 100 / n + "%", width: 100 / n + .4 + "%", top: 0, height: "100%", background: color }, "band");
+  b.animate([{ transform: "translateY(-102%)", easing: "cubic-bezier(.3,.05,.2,1)" }, { transform: "translateY(0)", offset: o.cover, easing: "linear" }, { transform: "translateY(0)", offset: o.leave, easing: "cubic-bezier(.6,0,.55,1)" }, { transform: "translateY(102%)" }], { duration: o.total, delay: o.delay, fill: "both" });
+};
+const bands = (type, s) => {
+  const words = type === "words", n = 5, total = words ? 2060 : phone ? 840 : 920, step = words ? 42 : 34; turn++;
   front.style.zIndex = words ? 10 : "";
-  for (let i = 0; i < n; i++) {
-    const c = MAIN[(i + turn) % 3], a = cols ? "Y" : "X", sign = (words || zip) && i % 2 ? -dir : dir;
-    const b = add(front, cols ? { left: i * size + "%", width: size + .4 + "%", top: 0, height: "100%", background: C[c] }
-      : { top: i * size + "%", height: size + .4 + "%", left: 0, width: "100%", background: C[c] }, "band");
-    if (words) {
-      pen.font = '700 100px "Benzin"'; const w = pen.measureText(text[i].toUpperCase()).width / 100, px = Math.min(H * .7, (innerWidth - pad * 2) / w * .97);
-      const t = add(b, { color: c === "blue" ? C.lime : C.navy, fontSize: px + "px", left: pad + "px" }, "say-l"); t.textContent = text[i];
-      t.animate([{ transform: `translate3d(${-sign * 40}vw,0,0)`, easing: OUT }, { transform: "none", offset: .3 }, { transform: "none" }], { duration: total, delay: i * step, fill: "both" });
-    }
-    const at = v => `translate${a}(${v}%)`, d = (words ? i : Math.abs(i - 2)) * step;
-    b.animate([{ transform: at(-102 * sign), easing: OUT }, { transform: at(0), offset: words ? .2 : .42, easing: "linear" }, { transform: at(0), offset: words ? .78 : .6, easing: BOTH }, { transform: at(102 * sign) }],
-      { duration: total, delay: d, fill: "both" });
+  for (let i = 0; i < n; i++) fall(i, n, C[MAIN[(i + turn) % 3]], { total: words ? total + 130 : total, delay: i * step, cover: words ? .19 : .4, leave: words ? .8 : .56 });
+  if (words) {
+    /* за цветными лентами падают синие: на ровном фоне слова легко прочитать */
+    for (let i = 0; i < n; i++) fall(i, n, C.blue, { total: total - 110, delay: 110 + i * step, cover: .2, leave: .8 });
+    const text = WORDS[key(s)][ro() ? 1 : 0], m = text.length, pad = phone ? 20 : innerWidth * .07, room = innerHeight * (phone ? .5 : .74) / m; pen.font = '700 100px "Benzin"';
+    const wide = Math.max(...text.map(t => pen.measureText(t.toUpperCase()).width)) / 100, px = Math.min(room * .84, (innerWidth - pad * 2) / wide * .97), top = (innerHeight - room * m) / 2;
+    text.forEach((w, i) => {
+      const t = add(front, { top: top + i * room + "px", height: room + "px", left: pad + "px", color: w.endsWith(":") ? C.white : C.lime, fontSize: px + "px" }, "say-l"); t.textContent = w;
+      t.animate([{ transform: `translate3d(0,${-room * 1.1}px,0)`, opacity: 0, easing: OUT }, { transform: "none", opacity: 1 }], { duration: 420, delay: 430 + i * 75, fill: "both" });
+      t.animate([{ transform: "none", opacity: 1 }, { transform: `translate3d(0,${room * .9}px,0)`, opacity: 0 }], { duration: 240, delay: 1560 + i * 18, easing: "ease-in", fill: "forwards" });
+    });
   }
-  later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 40);
-  return words ? 1560 : phone ? 380 : 430;
+  later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 160);
+  return words ? 1640 : phone ? 400 : 440;
 };
 /* если первые переходы идут рывками, дальше обходимся без шлейфа из фото */
 const watch = () => {
@@ -164,7 +165,7 @@ addEventListener("scene-go", e => {
   timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s");
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, dir > 0 ? to : from, dir); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, dir > 0 ? to : from); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;

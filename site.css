@@ -676,3 +676,13 @@ html:not(.deck) .flip{display:none}
 /* первое открытие: пока слова собираются, остального не видно (motion.js) */
 .intro .top,.intro .dots,.intro .hero>*,.intro .stick,.intro .sky{opacity:0!important}
 .wd{display:inline-block;white-space:pre}.lone{position:absolute;will-change:transform}.lone svg{display:block;width:100%;height:100%;fill:var(--lime)}
+/* полный экран: соседние ролики и публикации видны по краям */
+.vbox{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}.vs{position:absolute;inset:0;display:grid;place-items:center;pointer-events:none;will-change:transform;transition:transform .42s cubic-bezier(.2,.75,.2,1)}
+.vs>.reel{pointer-events:auto}.vbox .reel{transition:transform .42s var(--ease)}.reel>.dim{position:absolute;z-index:4;inset:0;background:var(--navy);opacity:.66;transition:opacity .3s;pointer-events:none}.vs.cur .dim{opacity:0}.vs:not(.cur)>.reel::after{opacity:0}.vbox{background:rgba(19,22,44,.95)}.vbox.in .vs:not(.cur)>.reel{transform:scale(.94)}.vs:not(.cur) .act-i{pointer-events:none}
+.vbox .reel.post{display:flex;flex-direction:column;background:#fff;color:var(--navy);font:500 14px/1.35 "Kodchasan MM",sans-serif;text-align:left;cursor:default}.reel.post>img{width:100%;object-fit:cover}
+.reel .po-h{padding:13px 15px}.reel .po-h i{width:36px;height:36px}.reel .po-h b{font-size:16px}.reel .po-f{padding:13px 15px 18px}.reel .po-a{gap:17px}.reel .po-a svg{width:28px;height:28px}.reel .po-f p{font-size:15px}.reel .po-f small{font-size:13px}
+.vn{display:none;position:absolute;z-index:2;top:50%;width:64px;height:64px;margin-top:-32px;border-radius:50%;background:var(--lime);color:var(--navy);place-items:center;transition:scale .25s var(--ease)}.vn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.vp{left:calc(50% - 24.75vh - 86px)}.vf{right:calc(50% - 24.75vh - 86px)}@media(min-width:760px) and (hover:hover){.vn{display:grid}.vn:hover{scale:1.1}}
+.vx{position:absolute;z-index:3;top:5px;right:5px;width:52px;height:52px;padding:0;border:0;border-radius:16px;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}.vx svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;transition:scale .25s var(--ease)}@media(hover:hover){.vx:hover svg{scale:1.18}}.vx:active svg{scale:.88}
+.po-h .vx{position:relative;top:auto;right:auto;flex:none;margin:-9px -10px -9px auto;color:var(--navy)}.reel .po-h .vx svg{width:25px;height:25px;stroke-width:2.2}.vs:not(.cur) .vx{pointer-events:none}
+@media(max-width:759px){.vbox .reel{width:min(88vw,49.5vh)}}

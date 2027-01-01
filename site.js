@@ -44,38 +44,90 @@ if (ribbon) {
 }
 
 /* ---------- видео ---------- */
-/* ролики с мероприятий грузятся только по нажатию */
-const shut = () => { const o = $(".vbox"); if (!o) return; $("video", o).pause(); o.classList.remove("in"); setTimeout(() => o.remove(), 260); };
-document.addEventListener("click", e => {
-  const b = e.target.closest("[data-video]"); if (!b) return;
-  if ($(".vbox")) return;
-  const o = document.createElement("div"), v = document.createElement("video"), x = document.createElement("button"), pic = $("img", b.parentNode);
-  o.className = "vbox"; o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true");
-  Object.assign(v, { src: b.dataset.video, poster: pic ? pic.src : "", playsInline: true, preload: "auto" });
-  /* поверх ролика та же рамка Reels: нажатие ставит на паузу, полоска внизу показывает, сколько прошло */
-  const box = document.createElement("div"), ig = $(".ig", b.parentNode); box.className = "reel"; box.append(v);
-  if (ig) { box.append(ig.cloneNode(true)); v.addEventListener("timeupdate", () => { if (v.duration) box.style.setProperty("--p", v.currentTime / v.duration); }); }
-  else v.controls = true;
-  v.addEventListener("pause", () => box.classList.add("paused")); v.addEventListener("play", () => box.classList.remove("paused"));
-  Object.assign(x, { type: "button", className: "vx", innerHTML: '<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m5 5 10 10M15 5 5 15"/></svg>' }); x.setAttribute("aria-label", "Закрыть / Închide");
-  o.append(box, x); document.body.append(o); o.offsetWidth; o.classList.add("in");
-  /* если браузер не даёт запустить со звуком, начинаем без него */
-  const go = v.play(); if (go) go.catch(() => { v.muted = true; v.play().catch(() => {}); });
-  ["wheel", "touchstart", "touchmove", "touchend"].forEach(t => o.addEventListener(t, k => k.stopPropagation(), { passive: true }));
+/* полный экран: ролики и публикации листаются влево и вправо по одному. Ролик грузится, только когда до него дошли */
+let view = null;
+const shut = () => { if (!view) return; const q = view; view = null; q.end(); };
+const openAll = (b) => {
+  const first = b.closest(".shot"), N = (q, c) => { const x = document.createElement(q); x.className = c; return x; }, seen = new Set();
+  const shots = $$(".fan li").filter(x => x.dataset.id && !seen.has(x.dataset.id) && seen.add(x.dataset.id)).map(x => $(".shot", x)), id = b.closest("li") && b.closest("li").dataset.id;
+  let at = shots.findIndex(x => x.closest("li").dataset.id === id); if (at < 0) { shots.splice(0, shots.length, first); at = 0; }
+  const n = shots.length, o = N("div", "vbox"); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true");
+  const arrow = (c, name, d) => { const a = N("button", "vn " + c); a.type = "button"; a.setAttribute("aria-label", name); a.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`; return a; };
+  const prev = arrow("vp", "Назад / Înapoi", "M12 4 6 10l6 6"), next = arrow("vf", "Дальше / Înainte", "m8 4 6 6-6 6");
+  const all = shots.map(shot => {
+    const play = $("[data-video]", shot), box = shot.cloneNode(true), slide = N("div", "vs"), v = play ? document.createElement("video") : null;
+    $$(".play", box).forEach(z => z.remove()); box.classList.remove("shot"); box.classList.add("reel"); $$("img", box).forEach(z => { z.loading = "eager"; });
+    const x = N("button", "vx"), dots = $(".po-h svg", box); x.type = "button"; x.setAttribute("aria-label", "Закрыть / Închide"); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
+    if (dots) dots.replaceWith(x); else box.append(x);
+    if (v) {
+      /* нажатие ставит на паузу, полоска внизу показывает, сколько прошло */
+      const pic = [...box.children].find(z => z.tagName === "IMG"); Object.assign(v, { poster: pic ? pic.src : "", playsInline: true, preload: "none", loop: true }); if (pic) pic.remove(); box.prepend(v);
+      if ($(".ig", box)) v.addEventListener("timeupdate", () => { if (v.duration) box.style.setProperty("--p", v.currentTime / v.duration); }); else v.controls = true;
+      v.addEventListener("pause", () => box.classList.add("paused")); v.addEventListener("play", () => box.classList.remove("paused"));
+    }
+    box.append(N("i", "dim")); slide.append(box); o.append(slide); return { slide, box, v, src: play && play.dataset.video, off: 0 };
+  });
+  if (n > 1) o.append(prev, next); document.body.append(o);
+  /* соседи стоят по бокам, края видно: понятно, что можно листать дальше. По кругу, как в карусели */
+  const gap = () => all[0].box.offsetWidth + (innerWidth < 760 ? 12 : 96);
+  const lay = (drag, soft) => all.forEach((q, k) => {
+    const off = n < 3 ? k - at : ((k - at + Math.floor(n / 2)) % n + n) % n - Math.floor(n / 2), far = Math.abs(off - q.off) > 1.5; q.off = off;
+    q.slide.style.transition = soft && !far ? "" : "none"; q.slide.style.transform = `translate3d(${off * gap() + drag}px,0,0)`; q.slide.classList.toggle("cur", !off); q.slide.style.visibility = Math.abs(off) > 1 && !(soft && !far) ? "hidden" : "";
+  });
+  const run = () => all.forEach((q, k) => {
+    if (!q.v) return; if (k !== at) { q.v.pause(); return; }
+    if (!q.v.src) q.v.src = q.src; q.v.preload = "auto"; q.v.currentTime = 0;
+    /* если браузер не даёт запустить со звуком, начинаем без него; первое нажатие включит звук */
+    const go = q.v.play(); if (go) go.catch(e => { if (e.name !== "NotAllowedError" || view !== me) return; q.v.muted = q.hush = true; q.v.play().catch(() => {}); });
+  });
+  const step = d => { if (n < 2) return; if (n < 3 && !all[at + d]) { lay(0, true); return; } at = (at + d + n) % n; slow(); lay(0, true); run(); };
+  const me = view = { step, end: () => {
+    all.forEach(q => q.v && q.v.pause()); removeEventListener("resize", fit); o.classList.remove("in"); setTimeout(() => { all.forEach(q => { if (q.v) { q.v.removeAttribute("src"); q.v.load(); } }); o.remove(); }, 260);
+    const st = first.closest(".scene"); if (st && st.showCard && n > 1) st.showCard(at); if (b.isConnected) b.focus({ preventScroll: true });
+  } };
+  const fit = () => lay(0, false); addEventListener("resize", fit);
   /* зажал левый или правый край: ролик идёт вдвое быстрее, отпустил: обычная скорость */
-  let hold = 0, fast = false;
-  const slow = () => { clearTimeout(hold); v.playbackRate = 1; };
-  box.addEventListener("pointerdown", k => {
-    fast = false; if (k.button || v.paused || k.target.closest("button")) return;
+  let hold = 0, fast = false, grab = null, moved = false;
+  const slow = () => { clearTimeout(hold); all.forEach(q => { if (q.v) q.v.playbackRate = 1; }); };
+  o.addEventListener("pointerdown", k => {
+    fast = moved = false; if (k.button || !k.isPrimary) return; if (!k.target.closest(".vx,.vn")) grab = { id: k.pointerId, x: k.clientX, y: k.clientY, log: [[k.timeStamp, k.clientX]], side: false };
+    const { v, box } = all[at]; if (!v || v.paused || !box.contains(k.target) || k.target.closest("button")) return;
     const r = box.getBoundingClientRect(), p = (k.clientX - r.left) / r.width; if (p > .36 && p < .64) return;
     clearTimeout(hold); hold = setTimeout(() => { fast = true; v.playbackRate = 2; }, 260);
   });
-  ["pointerup", "pointercancel", "pointerleave"].forEach(t => box.addEventListener(t, slow));
-  box.addEventListener("contextmenu", k => k.preventDefault());
-  o.addEventListener("click", k => { k.stopPropagation(); if (fast) { fast = false; return; } if (!box.contains(k.target)) shut(); else if (!v.controls) { if (v.paused) v.play(); else v.pause(); } });
-  v.addEventListener("ended", shut); x.focus();
-});
-addEventListener("keydown", e => { if (!$(".vbox")) return; if (e.key === "Escape") shut(); if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopImmediatePropagation(); }, true);
+  o.addEventListener("pointermove", k => {
+    const h = grab; if (!h || h.id !== k.pointerId || fast || n < 2) return; const dx = k.clientX - h.x;
+    if (!h.side) { if (Math.abs(dx) < 8 || Math.abs(dx) < Math.abs(k.clientY - h.y)) return; h.side = moved = true; h.x = k.clientX; slow(); try { o.setPointerCapture(h.id); } catch (e) {} return; }
+    h.log.push([k.timeStamp, k.clientX]); while (h.log.length > 2 && k.timeStamp - h.log[0][0] > 90) h.log.shift(); lay(k.clientX - h.x, false);
+  });
+  const drop = k => {
+    slow(); const h = grab; if (!h || h.id !== k.pointerId) return; grab = null; if (!h.side) return;
+    const q = h.log[0], z = h.log[h.log.length - 1], dt = z[0] - q[0], v = dt > 4 && k.timeStamp - z[0] < 80 ? (z[1] - q[1]) / dt : 0, dx = k.clientX - h.x;
+    all[0].box.offsetWidth; if (k.type !== "pointercancel" && (Math.abs(v) > .35 ? v * dx > 0 : Math.abs(dx) > gap() * .28)) step(dx < 0 ? 1 : -1); else lay(0, true); /* всегда только один шаг */
+  };
+  ["pointerup", "pointercancel"].forEach(t => o.addEventListener(t, drop));
+  /* колёсико и тачпад: один жест = одна карточка */
+  let lock = 0, top = 0;
+  o.addEventListener("wheel", k => {
+    k.preventDefault(); k.stopPropagation(); const t = performance.now(), d = Math.abs(k.deltaX) > Math.abs(k.deltaY) ? k.deltaX : k.deltaY;
+    if (t < lock) { lock = Math.min(top, Math.max(lock, t + 130)); return; } if (Math.abs(d) < 4) return; lock = t + 420; top = t + 900; step(Math.sign(d));
+  }, { passive: false });
+  ["touchstart", "touchmove", "touchend"].forEach(t => o.addEventListener(t, k => k.stopPropagation(), { passive: true }));
+  ["contextmenu", "dragstart"].forEach(t => o.addEventListener(t, k => k.preventDefault()));
+  o.addEventListener("click", k => { if (moved) { moved = false; k.stopPropagation(); k.preventDefault(); } }, true);
+  o.addEventListener("click", k => {
+    k.stopPropagation(); if (fast) { fast = false; return; } if (k.target.closest(".vn")) return step(k.target.closest(".vp") ? -1 : 1);
+    if (k.target.closest(".cur .vx")) return shut();
+    const q = all[at], side = all.find(z => z.off && z.box.contains(k.target)); if (side) return step(side.off); if (!q.box.contains(k.target)) return shut();
+    if (!q.v || q.v.controls) return; if (q.hush) { q.hush = q.v.muted = false; if (q.v.paused) q.v.play(); return; } if (q.v.paused) q.v.play(); else q.v.pause();
+  });
+  lay(0, false); o.offsetWidth; o.classList.add("in"); run(); $(".vx", all[at].box).focus({ preventScroll: true });
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-video]"); if (b && !view) openAll(b); });
+addEventListener("keydown", e => {
+  if (!view || $(".sheet")) return; if (e.key === "Escape") shut(); else if (/^Arrow(Left|Up|Right|Down)$/.test(e.key)) { e.preventDefault(); view.step(/Left|Up/.test(e.key) ? -1 : 1); }
+  if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopImmediatePropagation();
+}, true);
 
 /* ---------- RU / RO ---------- */
 const nodes = $$("[data-ro]"), titles = { ru: document.title, ro: document.documentElement.dataset.titleRo };
@@ -364,6 +416,8 @@ if (fan && deck) {
   /* палец вверх или вниз и клавиши: по одной карточке */
   stage.turnStep = d => { if (d > 0 ? seen >= own.length - 1 : seen <= 0) return false; hold = null; const v = speed(); mark(d); roll(goal + d, v, 7.6); return true; };
   addEventListener("resize", () => setTimeout(place, 350)); addEventListener("mm-text", () => setTimeout(place, 350));
+  /* после полного экрана кольцо стоит на той карточке, которую человек смотрел последней */
+  stage.showCard = k => { rolling = false; hold = null; cut(); pos = goal = was = seen = k; lean = deep = 0; place(); go(); };
   const hand = d => { mark(Math.sign(d)); const v = speed(); roll((rolling ? goal : Math.round(pos)) + Math.sign(d), v, 7.6); };
   const show = (on, ms) => { cut(); a0 = away; a1 = on ? 0 : 1; at = performance.now() + (on && root.classList.contains("fx-w") ? 1450 : 0); aDur = ms; go(); };
   draw(); if (stage.classList.contains("on")) show(true, 1500);
