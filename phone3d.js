@@ -28,7 +28,7 @@ return [V, I];
 };
 
 const VS = `attribute vec3 p,n; attribute float m; uniform mat3 M; uniform vec2 S,O; varying vec3 N,P,E,Q; varying float k;
-void main(){ vec3 q=M*p; float c=4.6/(4.6-q.z); N=M*n; Q=n; P=p; E=q; k=m; gl_Position=vec4(q.xy*c*S+O,-q.z*.4,1.); }`;
+void main(){ vec3 q=M*p; float w=9.-q.z; N=M*n; Q=n; P=p; E=q; k=m; gl_Position=vec4(q.xy*9.*S+O*w,6.*w-52.5,w); }`;
 const FS = `precision highp float; uniform sampler2D scr,logo; uniform mat3 M; uniform vec2 pg; varying vec3 N,P,E,Q; varying float k;
 float box(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
 float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
@@ -43,7 +43,7 @@ vec3 env(vec3 r,float b){
 }
 vec3 metal(vec3 o,vec3 n,vec3 r,float f,float rough){ float d=.5+.5*dot(n,normalize(vec3(-.5,.62,.6))); return o*(.30+.56*d)+mix(o,vec3(1.),.30)*env(r,rough)*(.66+.3*f); }
 void main(){
-  vec3 n=normalize(N),v=normalize(vec3(0.,0.,4.6)-E); float g=rnd(floor(P.xy*900.)+floor(P.z*900.)),f;
+  vec3 n=normalize(N),v=normalize(vec3(0.,0.,9.)-E); float g=rnd(floor(P.xy*900.)+floor(P.z*900.)),f;
   if(k<.5||(k>1.5&&k<2.5)||(k>4.5&&k<5.5)) n=normalize(n+(g-.5)*.035);   /* матовый анодированный металл */
   vec3 r=reflect(-v,n); f=pow(1.-max(dot(n,v),0.),4.);
   vec3 o=vec3(1.,.385,.10),c=metal(o,n,r,f,.28);
@@ -72,6 +72,7 @@ void main(){
   else c=vec3(.022)+env(r,.02)*.16;
   gl_FragColor=vec4(pow(min(c,1.),vec3(.94)),1.);
 }`;
+const TURN = 9;   /* секунд на один оборот */
 const soft = x => { x = Math.min(1, Math.max(0, x)); return x * x * x * (x * (6 * x - 15) + 10); }, clock = () => performance.timeOrigin + performance.now();
 /* o: { logo, shots: [картинки экрана], small, calm } */
 const Phone = (cv, o) => {
@@ -87,10 +88,11 @@ const Phone = (cv, o) => {
   let now_ = -1, since = 0, raf = 0, t0 = 0, spin0 = 0, turns = 0, aim = [0, 0], lean = [0, 0], box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0;
   const size = () => { const w = Math.max(1, Math.round(box[0] * box[2] * low)), h = Math.max(1, Math.round(box[1] * box[2] * low)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h); };
   const pose = t => {
-    /* влетает снизу, делая полный оборот, потом парит и раз в семь секунд прокручивается */
-    const i = calm ? 1 : 1 - Math.pow(1 - Math.min(1, t / 1.9), 3), T = calm ? 0 : Math.max(0, t - 1.2), n = Math.floor(T / 7), w = soft((T % 7 - 4.4) / 2.6);
-    let yaw = -.42 + Math.sin(T * .7) * .3 - (1 - i) * 7 + (n + w + turns) * Math.PI * 2; if (spin0) { const q = (clock() - spin0) / 1500; yaw += soft(q) * Math.PI * 2; if (q >= 1) { spin0 = 0; turns++; } }
-    return { yaw: yaw + lean[0] * .35, pitch: .1 + Math.sin(T * .9) * .07 + lean[1] * .22 - (1 - i) * .5, roll: -.13 + Math.sin(T * .6 + 1) * .045, y: Math.sin(T * 1.15) * .035 - (1 - i) * 1.5, x: Math.sin(T * .5) * .02, k: .8 + .2 * i };
+    /* влетает снизу и дальше крутится одним непрерывным движением, как на невесомости: экраном к нам плывёт медленно, спиной проходит быстрее.
+       Нигде не останавливается и не дёргается. Наклон и крен идут от того же поворота, поэтому всё движение цельное */
+    const i = calm ? 1 : 1 - Math.pow(1 - Math.min(1, t / 2.6), 4), f = calm ? -.5 : Math.PI * 2 * (t - 3.4) / TURN;
+    let yaw = f - .7 * Math.sin(f) - (1 - i) * 5 + turns * Math.PI * 2; if (spin0) { const q = (clock() - spin0) / 1900; yaw += soft(q) * Math.PI * 2; if (q >= 1) { spin0 = 0; turns++; } }
+    return { yaw: yaw + lean[0] * .3, pitch: .09 + Math.sin(f - .6) * .05 + lean[1] * .2 - (1 - i) * .35, roll: -.12 + Math.sin(f * .5) * .035, y: Math.sin(f + 1) * .025 - (1 - i) * 1.5, x: 0, k: .85 + .15 * i };
   };
   const draw = () => {
     raf = requestAnimationFrame(draw); const now = performance.now(), t = (clock() - t0) / 1000; if (t < 0) return;
@@ -101,7 +103,7 @@ const Phone = (cv, o) => {
     /* поворот: вокруг своей оси, наклон к зрителю, крен */
     gl.uniformMatrix3fv(U.M, false, [cc * ca - sc * sb * sa, sc * ca + cc * sb * sa, -cb * sa, -sc * cb, cc * cb, sb, cc * sa + sc * sb * ca, sc * sa - cc * sb * ca, cb * ca]);
     /* фото меняется, пока экран смотрит от нас */
-    const n = o.shots.length, k = ((Math.floor((a + Math.PI) / (Math.PI * 2)) % n) + n) % n; if (k !== now_) { now_ = k; since = t; } gl.uniform1i(U.scr, 1 + k); gl.uniform2f(U.pg, k, Math.min(1, (t - since) / (since ? 7 : 7.1)));
+    const n = o.shots.length, k = ((Math.floor((a + Math.PI) / (Math.PI * 2)) % n) + n) % n; if (k !== now_) { now_ = k; since = t; } gl.uniform1i(U.scr, 1 + k); gl.uniform2f(U.pg, k, Math.min(1, (t - since) / TURN));
     const fit = small ? .86 : .74, w = box[0], h = box[1], s = Math.min(2 * fit / H, 2 * fit / H * (w / h) * 1.75) * p.k; gl.uniform2f(U.S, s * h / w, s); gl.uniform2f(U.O, p.x * 2, p.y * 2);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   };

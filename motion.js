@@ -37,7 +37,7 @@ const swarm = (from, to, dir) => {
 const kind = (from, to, dir) => {
   const s = dir > 0 ? to : from; if (P2) return key(s) ? "words" : "cols";   /* назад играет тот же самый переход */
   if (hover && (dir > 0 ? from : to).matches(".hero")) return "";   /* на компьютере здесь пролёт сквозь букву «О» */
-  return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : lite ? "cols" : s.matches(".who") && film.can() ? "sign" : s.matches(".trace") && flag.can() ? "flag" : "cols";
+  return WORDS[s.id] ? "words" : s.matches(".rest") && silk.can() ? "silk" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : lite ? "cols" : s.matches(".who") && film.can() ? "sign" : s.matches(".trace") && flag.can() ? "flag" : "cols";
 };
 /* ленты только трёх главных цветов. Вертикальные (кроме «Уже провели») и всегда падают сверху вниз, вперёд и назад одинаково:
    закрыли старый кадр, ушли вниз, и за ними сверху вниз открылся новый */
@@ -136,6 +136,30 @@ const flag = (() => {
   addEventListener("resize", () => { if (state === "ok") setTimeout(() => send(Object.assign(box(), { warm: 1 })), 400); });
   return { prep, stop, go, can: () => state === "ok" && !lite };
 })();
+/* ---------- «Выдохни»: шёлк из лент, на котором проступает фото и садится на своё место (silk.js) ---------- */
+const silk = (() => {
+  let cv = null, send = null, state = "", hide = 0;
+  const box = () => ({ w: innerWidth, h: innerHeight, px: Math.min(devicePixelRatio || 1, phone ? 1.5 : 1), n: phone ? 5 : 7 });
+  /* где фото стоит на слайде и как оно ложится на весь экран */
+  const plan = (s, back) => {
+    const b = box(), i = $(".pic", s), r = place(i, s), nw = +i.getAttribute("width"), nh = +i.getAttribute("height"), cs = getComputedStyle(i), [ox, oy] = cs.objectPosition.split(" ").map(v => parseFloat(v) / 100), k = Math.max(r.w / nw, r.h / nh), f = Math.max(b.w / nw, b.h / nh);
+    return Object.assign(b, { back, slot: [r.x, r.y, r.w, r.h], pic: [r.x + (r.w - nw * k) * ox, r.y + (r.h - nh * k) * oy, nw * k, nh * k], full: [(b.w - nw * f) * (b.w < b.h ? .28 : .5), (b.h - nh * f) * .3, nw * f, nh * f], rad: parseFloat(cs.borderTopLeftRadius) || 0, land: 1.16, end: back ? 1.75 : 2.15 });
+  };
+  const prep = () => {
+    if (state || lite || P2) return; const s = $(".scene.rest"), i = s && $(".pic", s); if (!i) return; state = "wait";
+    const m = new Image(); m.src = i.currentSrc || i.src; m.decode().then(() => window.createImageBitmap ? createImageBitmap(m) : m).then(pic => {
+      const layer = add(document.body, {}, "fx flk"), set = ok => { state = ok ? "ok" : "no"; }, warm = Object.assign(plan(s, 0), { warm: 1 }); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; layer.append(cv);
+      const here = () => { const x = document.createElement("script"); x.src = "silk.js"; x.onerror = () => set(false); x.onload = () => { try { send = MMSilk(cv, pic); if (send) send(warm); } catch (e) { send = null; } set(!!send); }; document.head.append(x); };
+      let w = null, given = false; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("silk.js"); } catch (e) {} if (!w) return here();
+      const bad = () => { if (given) return set(false); given = true; w.terminate(); here(); }, t = setTimeout(() => { if (!given) bad(); }, 2500); w.onerror = bad;
+      w.onmessage = e => { const q = e.data; if (q.ready !== undefined) return set(q.ready); if (given) return; clearTimeout(t); if (!q.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); send = x => w.postMessage(x); w.postMessage({ cv: c, pic, m: warm }, [c]); };
+      w.postMessage({ ask: 1 });
+    }).catch(() => { state = "no"; });
+  };
+  const stop = () => { if (state !== "ok") return; clearTimeout(hide); send({ stop: 1 }); cv.style.visibility = "hidden"; };
+  const go = (s, dir) => { const m = plan(s, dir < 0 ? 1 : 0); m.t0 = performance.timeOrigin + performance.now() + 20; cv.style.visibility = "visible"; send(m); clearTimeout(hide); hide = setTimeout(stop, m.end * 1000 + 160); return dir < 0 ? open(660, 1180) : open(1120, 1560); };
+  return { prep, stop, go, can: () => state === "ok" && !lite };
+})();
 /* если первые переходы идут рывками, дальше обходимся без шлейфа из фото */
 const watch = () => {
   const f = []; let p = 0;
@@ -150,11 +174,12 @@ const fly = (s, wait) => {
   const p = PHOTO.find(q => s.matches(q[0].split(" ")[0]) && $(q[0], s)), img = p && $(p[0], s); if (!img || lite) return;
   const r = place(img, s); if (r.w < 40 || r.y > innerHeight || !img.complete || !img.naturalWidth) return;
   const cs = getComputedStyle(img), n = phone ? 5 : 7, dur = 850, gap = phone ? 55 : 60, tint = [C.orange, C.blue, C.lime].filter(c => c !== C[s.dataset.bg]);
-  const x0 = -p[1] * innerWidth * (phone ? .9 : .75), y0 = innerHeight * .45;
+  /* до вылета карточки целиком за краем экрана и не видны */
+  const x0 = p[1] > 0 ? -(r.x + r.w * .95) : innerWidth - r.x + r.w * .1, y0 = innerHeight * .45;
   for (let i = 0; i < n; i++) {
     const last = i === n - 1, d = add(back, { left: r.x + "px", top: r.y + "px", width: r.w + "px", height: r.h + "px", borderRadius: cs.borderRadius, background: tint[i % tint.length] }, "card");
     if (last) { const m = new Image(); m.decoding = "sync"; m.src = img.currentSrc || img.src; m.alt = ""; m.style.objectFit = cs.objectFit; m.style.objectPosition = cs.objectPosition; d.append(m); }
-    d.animate([{ transform: `translate3d(${x0}px,${y0}px,0) rotate(${p[1] * -26}deg) scale(.35)`, opacity: 1 }, { transform: `translate3d(${x0 * .32}px,${-r.h * .1}px,0) rotate(${p[1] * 8}deg) scale(.8)`, opacity: 1, offset: .42 }, { transform: "none", opacity: 1 }],
+    d.animate([{ transform: `translate3d(${x0}px,${y0}px,0) rotate(${p[1] * -26}deg) scale(.35)`, opacity: 0 }, { opacity: 1, offset: .04 }, { transform: `translate3d(${x0 * .32}px,${-r.h * .1}px,0) rotate(${p[1] * 8}deg) scale(.8)`, opacity: 1, offset: .42 }, { transform: "none", opacity: 1 }],
       { duration: dur, delay: wait + i * gap, easing: "cubic-bezier(.3,.1,.15,1)", fill: "both" });
   }
   const end = wait + (n - 1) * gap + dur, host = img.closest(".rise") || img;
@@ -229,21 +254,21 @@ const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
 const ahead = s => [s.nextElementSibling, s.previousElementSibling].forEach(x => {
   if (!x || !x.matches(".scene")) return;
   idle(() => $$("img", x).forEach(i => { if (i.offsetParent === null) return; i.loading = "eager"; if (i.decode) i.decode().catch(() => {}); }));
-  const deep = x === s.nextElementSibling ? x : s; if (!P2 && $$("main .scene").indexOf(s) > 0) idle(film.prep); if (!P2 && $$("main .scene").indexOf(s) > 2) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
+  const deep = x === s.nextElementSibling ? x : s; if (!P2 && $$("main .scene").indexOf(s) > 0) idle(film.prep); if (!P2 && $$("main .scene").indexOf(s) < 4) idle(silk.prep); if (!P2 && $$("main .scene").indexOf(s) > 2) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
 });
 addEventListener("scene-go", e => {
   const { from, to, dir } = e.detail;
-  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); film.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f");
+  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); film.stop(); silk.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f", "fx-r");
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); root.classList.add("fx-m"); if (k === "words") root.classList.add("fx-w"); if (k === "sign") wait = film.go(); else if (k === "flag") { root.classList.add("fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from, from); header(k === "flag" ? 1240 : wait); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); root.classList.add("fx-m"); if (k === "words") root.classList.add("fx-w"); if (k === "sign") wait = film.go(); else if (k === "silk") { root.classList.add("fx-r"); wait = silk.go(dir > 0 ? to : from, dir); } else if (k === "flag") { root.classList.add("fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from, from); header(k === "flag" ? 1240 : wait); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
   dispatchEvent(new CustomEvent("mm-calm", { detail: wait + 700 }));
   clearTimeout(soon); soon = setTimeout(() => ahead(s), wait + 1500);
   if (P2) return;
-  if (!(root.classList.contains("fx-f") && s.matches(".trace"))) fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
+  if (!(root.classList.contains("fx-f") && s.matches(".trace")) && !(root.classList.contains("fx-r") && s.matches(".rest"))) fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });
 
 /* ---------- первое открытие ---------- */
