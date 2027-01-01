@@ -224,7 +224,7 @@ if (deck) {
     up.style.background = COLORS[s.dataset.bg]; up.style.zIndex = 1; down.style.zIndex = 0; up.classList.add("on");
     setTimeout(() => { if (up.style.zIndex === "1") down.classList.remove("on"); }, 700);
     /* когда экран закрыт полосами или стаей, цвет шапки меняется под ними */
-    setTimeout(() => { root.dataset.tone = s.dataset.tone; }, !dir ? 0 : root.classList.contains("fx-m") ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : root.classList.contains("fx-w") ? 520 : root.classList.contains("fx-on") ? 300 : !sheet ? 260 : dir > 0 ? 470 : 150);
+    setTimeout(() => { root.dataset.tone = s.dataset.tone; root.classList.toggle("solo", i > 0); }, !dir ? 0 : root.classList.contains("fx-m") ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : root.classList.contains("fx-w") ? 520 : root.classList.contains("fx-on") ? 300 : !sheet ? 260 : dir > 0 ? 470 : 150);
     [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
     if (stick) pass(s, dir);
     $$("video[controls]").forEach(v => v.pause());
@@ -298,6 +298,8 @@ if (deck) {
     };
     b.addEventListener("click", () => set(!root.classList.contains("mo")));
     nav.addEventListener("click", e => { const x = e.target.closest("[data-go]"); if (!x) return; set(false); jump(+x.dataset.go); b.focus({ preventScroll: true }); });
+    /* на телефоне в шапке виден только текущий язык, нажатие открывает меню, где есть все три */
+    $(".top .lang").addEventListener("click", e => { if (innerWidth < 760 && !root.classList.contains("mo")) { e.stopPropagation(); set(true); } }, true);
     /* пока меню открыто, слайды под ним не листаются */
     ["wheel", "touchstart", "touchmove"].forEach(k => [nav, $(".top")].forEach(x => x.addEventListener(k, e => { if (root.classList.contains("mo")) e.stopPropagation(); }, { passive: true })));
     document.addEventListener("keydown", e => { if (!root.classList.contains("mo")) return; e.stopPropagation(); if (e.key === "Escape") { set(false); b.focus(); } }, true);
