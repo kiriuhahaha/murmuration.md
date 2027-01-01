@@ -198,10 +198,11 @@ if (deck) {
   let layer = 0, busy = 0, want = 0; const touch = matchMedia("(hover:none)").matches;
   /* главная кнопка меняется незаметно: пока экран открыт, она стоит на месте, а подмена идёт, когда ленты закрыли всё.
      Где экран не закрывается (стая на первом экране), старая кнопка гаснет вместе со своим экраном, новая проявляется вместе с новым */
-  /* на компьютере кнопка в шапке есть везде, кроме первого и последнего слайда: там уже стоит своя */
+  /* на экране всегда одна главная кнопка: если на слайде стоит своя, общая (в шапке или внизу) не показывается */
+  const own = s => $$(".btn", s).some(b => b.getAttribute("href") === stick.getAttribute("href") && b.offsetParent);
   let undo = null;
   const pass = (to, dir) => {
-    const high = innerWidth >= 1100, k = scenes.indexOf(to), has = high ? k > 0 && k < scenes.length - 1 : to.classList.contains("has-stick"), was = stick.classList.contains("show"), set = () => { stick.classList.toggle("show", has); stick.classList.toggle("ring", /white|lime/.test(to.dataset.bg)); };
+    const high = innerWidth >= 1100, k = scenes.indexOf(to), has = (high ? k < scenes.length - 1 : to.classList.contains("has-stick")) && !own(to), was = stick.classList.contains("show"), set = () => { stick.classList.toggle("show", has); stick.classList.toggle("ring", /white|lime/.test(to.dataset.bg)); };
     if (undo) undo();
     if (!dir) return set();
     const under = root.classList.contains("fx-m"), sc = under ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : 0;
