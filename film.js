@@ -6,7 +6,7 @@ const W0 = 633, H0 = 520, X0 = 206, Y0 = 262, R0 = 90;   /* размер зна�
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), part = (t, a, b) => clamp((t - a) / (b - a)), smooth = t => t * t * (3 - 2 * t);
 const ORANGE = "#FC6728", LIME = "#D9FF0B", END = 2000;
 self.MMFilm = (cv, d) => {
-  const c = cv.getContext("2d"), p = new Path2D(d); let raf = 0, W = 1, H = 1, k = 1;
+  const c = cv.getContext("2d", { willReadFrequently: /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent) }), p = new Path2D(d); let raf = 0, W = 1, H = 1, k = 1;
   const size = m => { W = m.w; H = m.h; k = m.px; const w = Math.round(W * k), h = Math.round(H * k); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } c.setTransform(k, 0, 0, k, 0, 0); };
   const put = (q, color, turn, z = 1) => {
     const s0 = Math.min(W * .62, H * .6, 460) / W0, full = Math.hypot(W, H) / 2 / R0 * 1.06, s = s0 * Math.pow(full / s0, q) * z; if (s <= .001) return; const e = smooth(clamp(q * 1.6));
@@ -29,6 +29,6 @@ self.MMFilm = (cv, d) => {
 };
 if (typeof document === "undefined") {
   let F = null;
-  onmessage = e => { const m = e.data; if (m.ask) { let ok = false; try { ok = !!self.requestAnimationFrame && !!self.Path2D && !!new OffscreenCanvas(1, 1).getContext("2d"); } catch (x) {} postMessage({ can: ok }); } else if (m.cv) F = MMFilm(m.cv, m.d); else if (F) F(m); };
+  onmessage = e => { const m = e.data; if (m.ask) { let ok = false; try { ok = !!self.requestAnimationFrame && !!self.Path2D && !!new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent) }); } catch (x) {} postMessage({ can: ok }); } else if (m.cv) F = MMFilm(m.cv, m.d); else if (F) F(m); };
 }
 })();

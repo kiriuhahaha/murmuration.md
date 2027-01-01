@@ -47,7 +47,7 @@ self.FlockGL = (cv, N, done) => {
   for (let i = 0; i < N; i++) { s[i * 4] = i / N; s[i * 4 + 1] = g(); s[i * 4 + 2] = g(); s[i * 4 + 3] = Math.random(); }
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, s, gl.STATIC_DRAW); for (let i = 0; i < 5; i++) gl.enableVertexAttribArray(i); gl.vertexAttribPointer(2, 4, gl.FLOAT, false, 0, 0);
   const buf = [0, 1, 2].map(() => { const p = gl.createBuffer(), c = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, p); gl.bufferData(gl.ARRAY_BUFFER, N * 8, gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, c); gl.bufferData(gl.ARRAY_BUFFER, N * 4, gl.DYNAMIC_DRAW); return { p, c }; });
-  const at = typeof document === "undefined" ? new OffscreenCanvas(CELL * FR, CELL) : document.createElement("canvas"); at.width = CELL * FR; at.height = CELL; const c = at.getContext("2d"); c.fillStyle = "#fff";
+  const at = typeof document === "undefined" ? new OffscreenCanvas(CELL * FR, CELL) : document.createElement("canvas"); at.width = CELL * FR; at.height = CELL; const c = at.getContext("2d", { willReadFrequently: /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent) }); c.fillStyle = "#fff";
   for (let i = 0; i < FR; i++) { c.save(); c.translate(CELL * (i + .5), CELL / 2); c.scale(CELL * .42, CELL * .42); swift(c, i / (FR - 1)); c.restore(); }
   gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, at);
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
