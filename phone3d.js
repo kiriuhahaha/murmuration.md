@@ -1,4 +1,4 @@
-/* «Если сомневаешься»: оранжевый телефон летает, крутится и на каждом обороте показывает новое живое фото с наших мероприятий.
+/* «Если сомневаешься»: оранжевый телефон летает, крутится и на каждом обороте показывает новую сторис с наших мероприятий.
    Настоящая 3D-модель на видеокарте, без библиотек. Рисуется в отдельном потоке (worker), поэтому страница ей не мешает, и только пока слайд открыт.
    Нет видеокарты: остаётся плоский телефон с фото (site.css, .phone). */
 (() => {
@@ -29,7 +29,7 @@ return [V, I];
 
 const VS = `attribute vec3 p,n; attribute float m; uniform mat3 M; uniform vec2 S,O; varying vec3 N,P,E,Q; varying float k;
 void main(){ vec3 q=M*p; float c=4.6/(4.6-q.z); N=M*n; Q=n; P=p; E=q; k=m; gl_Position=vec4(q.xy*c*S+O,-q.z*.4,1.); }`;
-const FS = `precision highp float; uniform sampler2D scr,logo; uniform mat3 M; varying vec3 N,P,E,Q; varying float k;
+const FS = `precision highp float; uniform sampler2D scr,logo; uniform mat3 M; uniform vec2 pg; varying vec3 N,P,E,Q; varying float k;
 float box(vec2 p,vec2 b,float r){ vec2 q=abs(p)-b+r; return length(max(q,0.))+min(max(q.x,q.y),0.)-r; }
 float rnd(vec2 p){ return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453); }
 /* фотостудия: большой мягкий свет слева сверху, узкая полоса справа, свет сзади сверху, тёмный пол, снизу отсвет сцены */
@@ -54,7 +54,9 @@ void main(){
   }
   else if(k<1.5){
     /* экран: стекло, тонкая чёрная рамка, фото светится само */
-    vec2 b=vec2(.3345,.725); float s=box(P.xy,b,.106),q=box(P.xy,vec2(.3475,.738),.119); vec3 t=texture2D(scr,vec2(P.x/(b.x*2.)+.5,.5-P.y/(b.y*2.))).rgb; t*=t; t=sqrt(t*1.04);
+    vec2 b=vec2(.3345,.725); float s=box(P.xy,b,.106),q=box(P.xy,vec2(.3475,.738),.119); vec3 t=texture2D(scr,vec2(P.x/(b.x*2.)+.5,.5-P.y/(b.y*2.))).rgb;
+    /* полоски сторис сверху: идут сами. pg: номер сторис и сколько её уже показано */
+    vec2 w2=vec2(P.x/(b.x*2.)+.5,.5-P.y/(b.y*2.))*vec2(560.,1220.); float sg=(w2.x-22.)/172.,si=floor(sg),in_=step(0.,sg)*step(sg,3.)*step(box(vec2(fract(sg)*172.-86.,w2.y-100.),vec2(82.,2.6),2.6),0.); t=mix(t,vec3(1.),in_*(si<pg.x||(si==pg.x&&fract(sg)<pg.y)?.96:.38));
     vec3 gl=mix(vec3(.010,.011,.014),t,smoothstep(.0014,-.0014,s))+env(r,.02)*(.045+.75*f); c=mix(c,gl,smoothstep(.0016,-.0016,q)); c*=1.-.45*smoothstep(.004,.0,abs(q));
   }
   else if(k<2.5){ vec2 q=vec2(-P.x,P.y+.2); float s=box(q,vec2(.302,.472),.092); vec3 w=mix(o,vec3(1.,.55,.30),.16),p=w*(.44+.56*(.5+.5*dot(n,normalize(vec3(-.5,.62,.6)))))+env(r,.16)*.26+f*.25; c=mix(c,p,smoothstep(.0015,-.0015,s)); c*=1.-.38*smoothstep(.0045,.0,abs(s)); vec2 u=q/.27+.5; float l=texture2D(logo,vec2(u.x,1.-u.y)).a*step(0.,min(u.x,u.y))*step(max(u.x,u.y),1.); c=mix(c,vec3(.02,.19,1.)*(.66+.4*dot(n,vec3(0.,.4,.9)))+env(r,.05)*.35,l); }
@@ -76,13 +78,13 @@ const Phone = (cv, o) => {
   const gl = cv.getContext("webgl", { alpha: true, antialias: true, depth: true, failIfMajorPerformanceCaveat: true }); if (!gl) return null;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, pr = gl.createProgram(), U = {}, small = o.small, calm = o.calm, [V, I] = model(), count = I.length;
   gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); ["p", "n", "m"].forEach((x, i) => gl.bindAttribLocation(pr, i, x)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
-  ["M", "S", "O", "scr", "logo"].forEach(x => { U[x] = gl.getUniformLocation(pr, x); });
+  ["M", "S", "O", "scr", "logo", "pg"].forEach(x => { U[x] = gl.getUniformLocation(pr, x); });
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
   [[3, 0], [3, 12], [1, 24]].forEach(([s, p], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, 28, p); });
   const fine = gl.getExtension("EXT_texture_filter_anisotropic");
   [o.logo, ...o.shots].forEach((src, u) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
   gl.uniform1i(U.logo, 0); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
-  let raf = 0, t0 = 0, spin0 = 0, turns = 0, aim = [0, 0], lean = [0, 0], box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0;
+  let now_ = -1, since = 0, raf = 0, t0 = 0, spin0 = 0, turns = 0, aim = [0, 0], lean = [0, 0], box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0;
   const size = () => { const w = Math.max(1, Math.round(box[0] * box[2] * low)), h = Math.max(1, Math.round(box[1] * box[2] * low)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h); };
   const pose = t => {
     /* влетает снизу, делая полный оборот, потом парит и раз в семь секунд прокручивается */
@@ -99,7 +101,7 @@ const Phone = (cv, o) => {
     /* поворот: вокруг своей оси, наклон к зрителю, крен */
     gl.uniformMatrix3fv(U.M, false, [cc * ca - sc * sb * sa, sc * ca + cc * sb * sa, -cb * sa, -sc * cb, cc * cb, sb, cc * sa + sc * sb * ca, sc * sa - cc * sb * ca, cb * ca]);
     /* фото меняется, пока экран смотрит от нас */
-    const n = o.shots.length; gl.uniform1i(U.scr, 1 + ((Math.floor((a + Math.PI) / (Math.PI * 2)) % n) + n) % n);
+    const n = o.shots.length, k = ((Math.floor((a + Math.PI) / (Math.PI * 2)) % n) + n) % n; if (k !== now_) { now_ = k; since = t; } gl.uniform1i(U.scr, 1 + k); gl.uniform2f(U.pg, k, Math.min(1, (t - since) / (since ? 7 : 7.1)));
     const fit = small ? .86 : .74, w = box[0], h = box[1], s = Math.min(2 * fit / H, 2 * fit / H * (w / h) * 1.75) * p.k; gl.uniform2f(U.S, s * h / w, s); gl.uniform2f(U.O, p.x * 2, p.y * 2);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0);
   };
@@ -108,7 +110,7 @@ const Phone = (cv, o) => {
     if (m.shots) m.shots.forEach((src, u) => { gl.activeTexture(gl.TEXTURE1 + u); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); });
     if (m.box) { box = m.box; size(); }
     if (m.warm) { gl.uniform1i(U.scr, 1); gl.uniform2f(U.S, 0, 0); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
-    if (m.play) { halt(); t0 = m.play; spin0 = turns = 0; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); raf = requestAnimationFrame(draw); }
+    if (m.play) { halt(); t0 = m.play; spin0 = turns = since = 0; now_ = -1; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); raf = requestAnimationFrame(draw); }
     if (m.halt) halt(); if (m.stop) { halt(); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
     if (m.spin && !spin0) spin0 = clock(); if (m.aim) aim = m.aim;
   };
@@ -127,30 +129,39 @@ if (typeof document === "undefined") {
 /* ---------- страница ---------- */
 const box = document.querySelector(".phone"); if (!box) return;
 const scene = box.closest(".scene"), cv = box.querySelector("canvas"), root = document.documentElement, calm = matchMedia("(prefers-reduced-motion:reduce)").matches, small = matchMedia("(max-width:759px)").matches;
-const SAY = [["Приходи, мы тебе рады", "Vino, ne bucurăm să te vedem"], ["Здесь знакомятся быстро", "Aici te împrietenești repede"], ["Можно прийти одному", "Poți veni și singur"]];
+const SAY = [["Приходи, мы тебе рады", "Vino, ne bucurăm să te vedem"], ["Можно прийти одному", "Poți veni și singur"], ["Здесь быстро знакомятся", "Aici te împrietenești repede"]];
 const seen = () => getComputedStyle(box).display !== "none", size = () => [cv.clientWidth, cv.clientHeight, Math.min(devicePixelRatio || 1, 2)], calmly = f => new Promise(r => (window.requestIdleCallback || setTimeout)(() => r(f())));
 let send = null, redo = null, making = null, playing = 0, want = 0;
 const bitmap = c => window.createImageBitmap ? createImageBitmap(c) : c;
-/* экран блокировки: фото, вырез камеры, уведомление от нас */
+/* экран как в Instagram: сторис с фото, сверху аватар и имя, снизу ответ. Полоски рисует шейдер */
+const ava = new Image(); ava.src = "img/ava.webp";
 const screen = async (i, mark) => {
-  const pic = new Image(); pic.src = `img/tel${i + 1}.webp`; await pic.decode();
+  const pic = new Image(); pic.src = `img/tel${i + 1}.webp`; await Promise.all([pic.decode(), ava.decode()]);
   return calmly(() => {
-    const c = document.createElement("canvas"), w = 560, h = 1220, x = c.getContext("2d"), pill = (X, Y, W, H, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); };
-    c.width = small ? 512 : 1024; c.height = 2048 / (small ? 2 : 1); x.scale(c.width / w, c.height / h); x.drawImage(pic, 0, 0, w, h);
-    const g = x.createLinearGradient(0, h * .66, 0, h); g.addColorStop(0, "rgba(19,22,44,0)"); g.addColorStop(1, "rgba(19,22,44,.62)"); x.fillStyle = g; x.fillRect(0, h * .6, w, h * .4);
-    x.fillStyle = "#000"; pill(w / 2 - 78, 26, 156, 46, 23); x.fill();
-    const text = SAY[i][root.lang === "ro" ? 1 : 0], y = h - 236; x.fillStyle = "rgba(247,248,255,.95)"; pill(24, y, w - 48, 148, 40); x.fill();
-    x.fillStyle = "#0635FF"; pill(46, y + 28, 92, 92, 24); x.fill(); x.save(); x.translate(46, y + 28); x.scale(92 / 256, 92 / 256); x.drawImage(mark("#D9FF0B", .74), 0, 0); x.restore();
-    x.fillStyle = "#13162c"; x.textBaseline = "alphabetic"; x.font = '700 21px "Benzin",sans-serif'; x.fillText("MURMURATION", 158, y + 52);
-    let f = 31; const words = text.split(" "), rows = () => { x.font = `600 ${f}px "Kodchasan MM","Kodchasan",sans-serif`; const o = [""]; words.forEach(q => { const t = (o[o.length - 1] + " " + q).trim(); if (x.measureText(t).width > w - 44 - 158) o.push(q); else o[o.length - 1] = t; }); return o; }; while (rows().length > 1 && f > 25) f--; if (rows().length > 1) f = 29; while (rows().length > 2 && f > 20) f--;
-    const L = rows(); L.forEach((q, n) => x.fillText(q, 158, y + (L.length > 1 ? 88 + n * (f + 3) : 96)));
-    x.fillStyle = "#F7F8FF"; pill(w / 2 - 92, h - 24, 184, 8, 4); x.fill(); return bitmap(c);
+    const c = document.createElement("canvas"), w = 560, h = 1220, x = c.getContext("2d"), y0 = 84, ph = 996, ro = root.lang === "ro", pill = (X, Y, W, H, r) => { x.beginPath(); x.moveTo(X + r, Y); x.arcTo(X + W, Y, X + W, Y + H, r); x.arcTo(X + W, Y + H, X, Y + H, r); x.arcTo(X, Y + H, X, Y, r); x.arcTo(X, Y, X + W, Y, r); x.closePath(); };
+    const ui = (size, bold) => { x.font = `${bold ? 600 : 400} ${size}px -apple-system,"SF Pro Text","Helvetica Neue",Roboto,Arial,sans-serif`; }, draw = (d, X, Y, k, lw) => { x.save(); x.translate(X, Y); x.scale(k, k); x.lineWidth = lw / k; x.lineCap = x.lineJoin = "round"; x.strokeStyle = "#fff"; x.stroke(new Path2D(d)); x.restore(); };
+    c.width = small ? 512 : 1024; c.height = 2048 / (small ? 2 : 1); x.scale(c.width / w, c.height / h); x.fillStyle = "#000"; x.fillRect(0, 0, w, h); x.textBaseline = "middle";
+    /* строка состояния */
+    x.fillStyle = "#fff"; ui(25, 1); x.textAlign = "center"; x.fillText("9:41", 92, 50); [7, 11, 15, 19].forEach((q, n) => { pill(428 + n * 8, 59 - q, 5.5, q, 1.5); x.fill(); }); x.lineWidth = 2; x.strokeStyle = "rgba(255,255,255,.5)"; pill(472, 40, 37, 19, 6); x.stroke(); pill(475, 43, 29, 13, 3.5); x.fill(); pill(w / 2 - 78, 26, 156, 46, 23); x.fillStyle = "#000"; x.fill();
+    /* фото */
+    x.save(); pill(0, y0, w, ph, 22); x.clip(); x.drawImage(pic, 0, y0, w, ph); let g = x.createLinearGradient(0, y0, 0, y0 + 190); g.addColorStop(0, "rgba(0,0,0,.5)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, y0, w, 190); x.restore();
+    /* аватар, имя, время */
+    x.save(); x.beginPath(); x.arc(50, 146, 26, 0, 7); x.clip(); x.drawImage(ava, 24, 120, 52, 52); x.restore();
+    x.textAlign = "left"; x.fillStyle = "#fff"; ui(25, 1); x.fillText("murmuration.md", 88, 146); const nw = x.measureText("murmuration.md").width; ui(25); x.fillStyle = "rgba(255,255,255,.72)"; x.fillText(ro ? "2 h" : "2 ч", 88 + nw + 14, 146);
+    x.fillStyle = "#fff"; [0, 1, 2].forEach(n => { x.beginPath(); x.arc(448 + n * 11, 146, 3.2, 0, 7); x.fill(); }); draw("M0 0 22 22M22 0 0 22", 506, 135, 1, 3.2);
+    /* надпись, как её ставят в сторис: плашка под каждой строкой */
+    const words = SAY[i][ro ? 1 : 0].split(" "), rows = [""]; x.font = '600 46px "Kodchasan MM","Kodchasan",sans-serif'; words.forEach(q => { const t = (rows[rows.length - 1] + " " + q).trim(); if (x.measureText(t).width > 400) rows.push(q); else rows[rows.length - 1] = t; });
+    x.textAlign = "center"; const top = y0 + ph - 96 - rows.length * 70; rows.forEach((q, n) => { const W = x.measureText(q).width + 48; x.fillStyle = "#D9FF0B"; pill(w / 2 - W / 2, top + n * 70, W, 74, 18); x.fill(); }); x.fillStyle = "#13162c"; rows.forEach((q, n) => x.fillText(q, w / 2, top + n * 70 + 38));
+    /* ответ, сердце, самолётик */
+    x.lineWidth = 2.4; x.strokeStyle = "rgba(255,255,255,.5)"; pill(22, 1098, 386, 66, 33); x.stroke(); x.textAlign = "left"; x.fillStyle = "#fff"; ui(23); x.fillText(ro ? "Trimite un mesaj" : "Отправить сообщение", 48, 1132);
+    draw("M12 21C5 15.5 2 12 2 8.2 2 5.3 4.2 3 7 3c2 0 3.8 1.1 5 3 1.2-1.9 3-3 5-3 2.8 0 5 2.3 5 5.2 0 3.8-3 7.3-10 12.8Z", 430, 1114, 1.55, 3); draw("M22 3 9.2 10.1M22 3 15 21l-5.8-10.9L2 3Z", 494, 1114, 1.5, 3);
+    x.fillStyle = "#fff"; pill(w / 2 - 92, h - 22, 184, 7, 3.5); x.fill(); return bitmap(c);
   });
 };
 const make = () => making || (making = (async () => {
   const svg = document.querySelector(".brand svg"), vb = svg.getAttribute("viewBox").split(" ").map(Number), d = new Path2D(svg.querySelector("path").getAttribute("d"));
   const mark = (color, k) => { const s = document.createElement("canvas"), c = s.getContext("2d"), q = 256 * k / vb[2]; s.width = s.height = 256; c.translate((256 - vb[2] * q) / 2, (256 - vb[3] * q) / 2); c.scale(q, q); c.fillStyle = color; c.fill(d, "evenodd"); return s; };
-  if (document.fonts) await Promise.all(['700 21px "Benzin"', '600 31px "Kodchasan MM"'].map(f => document.fonts.load(f, "Приходи").catch(() => {})));
+  if (document.fonts) await Promise.all(['700 21px "Benzin"', '600 46px "Kodchasan MM"'].map(f => document.fonts.load(f, "Приходи").catch(() => {})));
   const all = async () => { const a = []; for (let i = 0; i < SAY.length; i++) a.push(await screen(i, mark)); return a; }, shots = await all();
   redo = () => all().then(a => send && send({ shots: a }));
   const o = { logo: await bitmap(mark("#000", .94)), shots, small, calm };

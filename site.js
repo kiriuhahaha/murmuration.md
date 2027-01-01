@@ -181,6 +181,7 @@ const fit = () => $$("[data-fit]").forEach(el => {
 });
 
 let go = () => {};
+const leaf = d => go(at + d);   /* соседний экран */
 if (deck) {
   root.classList.add("deck", "still");
   const bg = document.createElement("div"), stick = $(".stick"), dots = document.createElement("nav");
@@ -272,7 +273,9 @@ const cycle = (box, items, ms, paint) => {
   const set = (k, fresh) => { i = (k + items.length) % items.length; far = Math.max(far, i); paint(i, auto && !!ms, fresh); clearTimeout(timer); if (ms && auto && box.closest(".scene.on")) timer = setTimeout(() => set(i + 1), ms); };
   addEventListener("scene", e => { clearTimeout(timer); if (e.detail.el.contains(box)) { far = 0; auto = e.detail.dir >= 0; set(auto ? 0 : -1, true); } });
   if (box.closest(".scene.on")) set(0); else paint(0);
-  return { pick: k => { auto = false; set(k); }, step: d => { auto = false; set(i + d); return i; }, next: d => { if (i + d < 0 || i + d >= items.length || (d > 0 && auto && ms && far === items.length - 1)) return false; auto = false; set(i + d); return true; } };
+  return { pick: k => { auto = false; set(k); }, step: d => { auto = false; set(i + d); return i; }, next: d => { if (i + d < 0 || i + d >= items.length || (d > 0 && auto && ms && far === items.length - 1)) return false; auto = false; set(i + d); return true; },
+    /* стрелка: за последним пунктом сразу следующий экран, перед первым предыдущий */
+    turn: d => { const k = i + d; if (k < 0 || k >= items.length) return leaf(d); auto = false; set(k); return true; } };
 };
 if (deck) {
   const pick = $(".pick");
@@ -311,7 +314,7 @@ if (deck) {
     const c = cycle(tales, li, 5600, (k, auto, fresh) => { li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); fill(k, auto, fresh); });
     /* колёсико и палец листают пункты по одному; пока их не трогали, они идут сами */
     tales.closest(".scene").turnStep = c.next;
-    const step = d => c.step(d), box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
+    const step = c.turn, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
     b.forEach((x, n) => x.addEventListener("click", () => c.pick(n)));
     $(".flip .back").onclick = () => step(-1); $(".flip .fwd").onclick = () => step(1);
     /* смахнуть вбок или нажать на левую либо правую половину фото */
@@ -423,7 +426,9 @@ if (fan && deck) {
   const show = (on, ms) => { cut(); a0 = away; a1 = on ? 0 : 1; at = performance.now() + (on && root.classList.contains("fx-w") ? 1450 : 0); aDur = ms; go(); };
   draw(); if (stage.classList.contains("on")) show(true, 1500);
   addEventListener("scene", e => { const on = e.detail.el === stage; if (on) { seen = e.detail.dir < 0 ? own.length - 1 : 0; rolling = armed = false; cut(); lean = deep = 0; pos = goal = was = seen; place(); li.forEach(x => $$("img", x).forEach(m => { m.loading = "eager"; if (m.decode) m.decode().catch(() => {}); })); lane.textContent = ""; setTimeout(() => { if (!lane.firstChild) paint(1); }, root.classList.contains("fx-w") ? 1700 : 500); } if (on || away < 1) show(on, on ? 1500 : 600); });
-  $(".next").onclick = () => hand(1); $(".prev").onclick = () => hand(-1);
+  /* на последней карточке стрелка ведёт на следующий экран, на первой назад, на предыдущий */
+  const press = d => { const k = rolling ? goal : Math.round(pos), n = ((k % own.length) + own.length) % own.length; if (n + d < 0 || n + d >= own.length) leaf(d); else hand(d); };
+  $(".next").onclick = () => press(1); $(".prev").onclick = () => press(-1);
 
   /* палец или мышь держит кольцо */
   let hold = null, eat = false;
