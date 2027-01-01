@@ -96,7 +96,7 @@ b{font-weight:600}.lime{color:var(--lime)}
 
 /* лента партнёров */
 .ribbon{position:absolute!important;z-index:4!important;left:0;right:0;bottom:0;height:var(--ribbon);background:var(--white);color:var(--navy);overflow:hidden;display:flex;align-items:center}
-.ribbon ul{display:flex;flex:none;width:max-content;animation:ribbon var(--dur,80s) linear 2.4s infinite backwards;will-change:transform}
+.ribbon ul{display:flex;flex:none;width:max-content;animation:ribbon var(--dur,80s) linear infinite;will-change:transform}
 .ribbon.off ul{animation-play-state:paused}
 .ribbon a,.ribbon li>span{display:flex;align-items:center;gap:10px;padding:0 24px 0 0;font-weight:600;font-size:16px;white-space:nowrap;text-decoration:none;height:var(--ribbon)}
 .ribbon img{width:50px;height:50px;border-radius:12px;flex:none;box-shadow:0 0 0 1px rgba(19,22,44,.14)}
