@@ -205,7 +205,8 @@ if (deck) {
     const up = layer ? a : b, down = layer ? b : a; layer ^= 1;
     up.style.background = COLORS[s.dataset.bg]; up.style.zIndex = 1; down.style.zIndex = 0; up.classList.add("on");
     setTimeout(() => { if (up.style.zIndex === "1") down.classList.remove("on"); }, 700);
-    setTimeout(() => { root.dataset.tone = s.dataset.tone; }, !dir ? 0 : !sheet ? 260 : dir > 0 ? 470 : 150);
+    /* когда экран закрыт полосами или стаей, цвет шапки меняется под ними */
+    setTimeout(() => { root.dataset.tone = s.dataset.tone; }, !dir ? 0 : root.classList.contains("fx-w") ? 520 : root.classList.contains("fx-on") ? 300 : !sheet ? 260 : dir > 0 ? 470 : 150);
     [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
     if (stick) { stick.classList.toggle("show", s.classList.contains("has-stick")); stick.classList.toggle("ring", /white|lime/.test(s.dataset.bg)); }
     $$("video[controls]").forEach(v => v.pause());

@@ -39,7 +39,7 @@ const kind = (from, to, dir) => {
   if (hover && (dir > 0 ? from : to).matches(".hero")) return "";   /* на компьютере здесь пролёт сквозь букву «О» */
   return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : "";
 };
-/* ленты только трёх главных цветов. Всегда вертикальные и всегда падают сверху вниз, вперёд и назад одинаково:
+/* ленты только трёх главных цветов. Вертикальные (кроме «Уже провели») и всегда падают сверху вниз, вперёд и назад одинаково:
    закрыли старый кадр, ушли вниз, и за ними сверху вниз открылся новый */
 const MAIN = ["lime", "orange", "blue"], pen = document.createElement("canvas").getContext("2d");
 let turn = 0;
@@ -47,9 +47,28 @@ const fall = (i, n, color, o) => {
   const b = add(front, { left: i * 100 / n + "%", width: 100 / n + .4 + "%", top: 0, height: "100%", background: color }, "band");
   b.animate([{ transform: "translateY(-102%)", easing: "cubic-bezier(.3,.05,.2,1)" }, { transform: "translateY(0)", offset: o.cover, easing: "linear" }, { transform: "translateY(0)", offset: o.leave, easing: "cubic-bezier(.6,0,.55,1)" }, { transform: "translateY(102%)" }], { duration: o.total, delay: o.delay, fill: "both" });
 };
+/* «Уже провели»: здесь полосы горизонтальные, на каждой своё мероприятие, въезжают навстречу друг другу */
+const rows = text => {
+  const n = text.length, total = 2000, step = 60, H = innerHeight / n, pad = phone ? 20 : innerWidth * .05; turn++; front.style.zIndex = 10; pen.font = '700 100px "Benzin"';
+  text.forEach((w, i) => {
+    const c = MAIN[(i + turn) % 3], sign = i % 2 ? -1 : 1, at = v => `translateX(${v * sign}%)`, time = { duration: total, delay: i * step, fill: "both" };
+    const b = add(front, { top: i * 100 / n + "%", height: 100 / n + .4 + "%", left: 0, width: "100%", background: C[c] }, "band"), px = Math.min(H * .7, (innerWidth - pad * 2) / (pen.measureText(w.toUpperCase()).width / 100) * .97);
+    const t = add(b, { color: c === "blue" ? C.lime : C.navy, fontSize: px + "px", left: pad + "px" }, "say-l"); t.textContent = w;
+    t.animate([{ transform: `translate3d(${-sign * 40}vw,0,0)`, easing: OUT }, { transform: "none", offset: .3 }, { transform: "none" }], time);
+    b.animate([{ transform: at(-102), easing: OUT }, { transform: at(0), offset: .2, easing: "linear" }, { transform: at(0), offset: .78, easing: BOTH }, { transform: at(102) }], time);
+  });
+  later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 40);
+  return 1560;
+};
+/* полосы закрывают и шапку: логотип под ними сразу меняет цвет (site.js), а когда полоса ушла, опускается на место уже новый */
+const header = at => later(() => [$(".top .brand"), ...$$(".top .right")].forEach((x, i) => {
+  if (!x) return; x.animate([{ translate: "0 -64px", opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 560, delay: 190 + i * 70, easing: "cubic-bezier(.2,1.25,.35,1)", fill: "backwards" });
+  if (!i) $("svg", x).animate([{ rotate: "-28deg", scale: ".7" }, { rotate: "0deg", scale: "1" }], { duration: 760, delay: 230, easing: "cubic-bezier(.2,1.5,.4,1)", fill: "backwards" });
+}), at - 60);
 const bands = (type, s) => {
+  if (s.id === "events") return rows(WORDS.events[ro() ? 1 : 0]);
   const words = type === "words", n = 5, total = words ? 2060 : phone ? 840 : 920, step = words ? 42 : 34; turn++;
-  front.style.zIndex = words ? 10 : "";
+  front.style.zIndex = 10;
   for (let i = 0; i < n; i++) fall(i, n, C[MAIN[(i + turn) % 3]], { total: words ? total + 130 : total, delay: i * step, cover: words ? .19 : .4, leave: words ? .8 : .56 });
   if (words) {
     /* за цветными лентами падают синие: на ровном фоне слова легко прочитать */
@@ -165,7 +184,7 @@ addEventListener("scene-go", e => {
   timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s");
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, dir > 0 ? to : from); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, dir > 0 ? to : from); header(wait); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;

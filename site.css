@@ -686,3 +686,4 @@ html:not(.deck) .flip{display:none}
 .vx{position:absolute;z-index:3;top:5px;right:5px;width:52px;height:52px;padding:0;border:0;border-radius:16px;background:none;color:#fff;display:grid;place-items:center;cursor:pointer}.vx svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;transition:scale .25s var(--ease)}@media(hover:hover){.vx:hover svg{scale:1.18}}.vx:active svg{scale:.88}
 .po-h .vx{position:relative;top:auto;right:auto;flex:none;margin:-9px -10px -9px auto;color:var(--navy)}.reel .po-h .vx svg{width:25px;height:25px;stroke-width:2.2}.vs:not(.cur) .vx{pointer-events:none}
 @media(max-width:759px){.vbox .reel{width:min(88vw,49.5vh)}}
+.deck.fx-on .top,.deck.fx-on .brand,.deck.fx-on .brand svg{transition:opacity .25s}
