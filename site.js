@@ -169,8 +169,19 @@ const split = () => {
     walk(h);
   });
 };
+/* «Спорт / становится / трендом» лесенкой: каждое слово длиннее прошлого ровно на одну ступень, последнее и строка под ним во всю ширину колонки.
+   Меряем сами буквы, а не их поля, поэтому края стоят точно по линиям на любом экране и языке */
+const STAIR = [.36, .68, 1, 1];
+const stairs = () => {
+  const h = $(".trend h2"), rows = h ? $$(".st, .ln", h) : []; if (rows.length !== 4) return;
+  const c = document.createElement("canvas").getContext("2d"), wide = innerWidth > 759 && innerWidth > innerHeight; c.font = '700 200px "Benzin"';
+  const m = rows.map(x => { const t = c.measureText(x.textContent.trim()); return { l: -t.actualBoundingBoxLeft / 200, w: (t.actualBoundingBoxLeft + t.actualBoundingBoxRight) / 200 }; }), tall = m.reduce((a, q, i) => a + STAIR[i] / q.w, 0);
+  const W = Math.min(h.parentNode.clientWidth, innerHeight * (wide ? .42 : innerHeight < 720 ? .27 : .24) / tall), base = W / m[3].w;
+  h.style.fontSize = base.toFixed(2) + "px";
+  rows.forEach((x, i) => { const k = W * STAIR[i] / m[i].w / base; x.style.fontSize = k.toFixed(4) + "em"; x.style.marginLeft = (-m[i].l).toFixed(4) + "em"; });
+};
 /* огромные надписи растягиваются точно по ширине экрана */
-const fit = () => $$("[data-fit]").forEach(el => {
+const fit = () => { stairs(); $$("[data-fit]").forEach(el => {
   const box = el.closest(".scene"), cs = getComputedStyle(box.matches(".hero") ? el.closest("h1") : box), k = +el.dataset.fit || 1;
   const room = (box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight)) * (innerWidth < 760 ? 1 : k);
   el.style.fontSize = "100px"; el.style.display = "inline-block";
@@ -179,7 +190,7 @@ const fit = () => $$("[data-fit]").forEach(el => {
   el.style.fontSize = Math.min(100 * room / w * .985, innerHeight * (el.matches(".till") ? (innerWidth > innerHeight ? .12 : .17) : innerWidth < 760 ? .3 : innerWidth > innerHeight && el.closest(".hero, .sale") && !document.body.matches(".p2") ? .285 : .42)).toFixed(1) + "px";
   const crew = $(".hero .crew"), row = $(".hero .foot-t");
   if (crew && row && box.contains(crew) && innerWidth > 759) box.style.setProperty("--free", Math.max(120, box.clientHeight - $(".ribbon", box).offsetHeight - row.offsetTop - row.offsetHeight - 14) + "px");
-});
+}); };
 
 let go = () => {}, jump = i => { if (scenes[i]) scenes[i].scrollIntoView(); return 0; };
 const leaf = d => go(at + d);   /* соседний экран */
