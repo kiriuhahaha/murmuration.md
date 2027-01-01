@@ -268,17 +268,20 @@ if (deck) {
     if (!f || !f(dir)) return false;
     busy = performance.now() + (scenes[at].stepMs || 420); return true;
   };
+  /* листнули, пока прошлый шаг ещё доигрывает (осталось не больше slack): движение не теряется, а выполняется сразу после него */
+  let soon = 0;
+  const ask = (dir, slack) => { clearTimeout(soon); const left = busy - performance.now(); if (left > 0) { if (left <= slack) soon = setTimeout(ask, left + 4, dir, 0); return; } if (!inner(dir)) go(at + dir); };
   /* колесо и тачпад: инерция не перелистывает лишние экраны */
   let lastT = 0, lastD = 0;
   addEventListener("wheel", e => {
     if (e.ctrlKey) return;
-    const d = e.deltaY, dir = d > 0 ? 1 : -1, t = performance.now(), gap = t - lastT, fresh = gap > 140 || Math.abs(d) > lastD * 1.6;
+    const d = e.deltaY, dir = d > 0 ? 1 : -1, t = performance.now(), gap = t - lastT, notch = Math.abs(d) >= 50 && Math.abs(d) === lastD, fresh = gap > 140 || notch || Math.abs(d) > lastD * 1.6; /* notch: обычное колесо мыши, щелчки одинаковые, инерции нет */
     lastT = t; lastD = Math.abs(d);
     if (!edge(dir)) { busy = Math.max(busy, t + 260); return; }
     e.preventDefault();
     if (scenes[at].wheelRing && t >= busy) { if (!scenes[at].wheelRing(d * (e.deltaMode === 1 ? 40 : 1), gap > 160)) go(at + dir); return; }
-    if (Math.abs(d) <= 3 || !fresh || t < busy) return;
-    if (!inner(dir)) go(at + dir);
+    if (Math.abs(d) <= 3 || !fresh) return;
+    ask(dir, notch || gap > 140 ? 130 : 0);
   }, { passive: false });
   /* палец */
   let sy = null, sx = 0, used = false;
@@ -288,13 +291,13 @@ if (deck) {
     const dy = sy - e.touches[0].clientY, dx = sx - e.touches[0].clientX, dir = dy > 0 ? 1 : -1;
     if (Math.abs(dx) > Math.abs(dy) || !edge(dir)) return;
     if (e.cancelable) e.preventDefault();
-    if (Math.abs(dy) > 34) { used = true; if (!inner(dir)) go(at + dir); }
+    if (Math.abs(dy) > 34) { used = true; ask(dir, 700); }
   }, { passive: false });
   addEventListener("keydown", e => {
     if (/INPUT|TEXTAREA|VIDEO/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
     const btn = /BUTTON|A|SUMMARY/.test(e.target.tagName), k = e.key;
     const to = k === "ArrowDown" || k === "PageDown" || (k === " " && !btn) ? at + 1 : k === "ArrowUp" || k === "PageUp" ? at - 1 : k === "Home" ? 0 : k === "End" ? scenes.length - 1 : null;
-    if (to !== null) { e.preventDefault(); if (/Home|End/.test(k)) visit(to); else if (!inner(to > at ? 1 : -1)) go(to); }
+    if (to !== null) { e.preventDefault(); if (/Home|End/.test(k)) visit(to); else ask(to > at ? 1 : -1, 300); }
   });
   /* на маленьком экране содержимое уезжает под шапку: на это время шапка прячется */
   scenes.forEach(s => s.addEventListener("scroll", () => root.classList.toggle("under", scenes[at].scrollTop > 24), { passive: true }));
@@ -396,7 +399,7 @@ if (deck) {
       if (!fresh) todo.forEach((n, q) => { const to = n <= k ? 1 : 0; run(line[n], [cur[n], to], { duration: 420 + 420 * Math.abs(to - cur[n]), delay: q * 260, easing: "cubic-bezier(.45,.05,.2,1)" }); });
       if (auto) { const back = !fresh && cur[k] > .01 ? 500 : 0; if (back) { run(line[k], [cur[k], 0], { duration: back, easing: "cubic-bezier(.45,.05,.2,1)" }); const f = line[k].film; f.onfinish = () => { if (line[k].film === f) run(line[k], [0, 1], { duration: 5600 - back }); }; } else run(line[k], [0, 1], { duration: 5600 }); }
     };
-    const c = cycle(tales, li, 0, (k, auto, fresh) => { li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); fill(k, auto, fresh); });
+    const c = cycle(tales, li, 0, (k, auto, fresh) => { fill(k, auto, fresh); /* первым: он читает размеры, пока на странице ещё ничего не поменялось */ li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); });
     /* пункты листает только человек: колёсико, палец, стрелки */
     tales.closest(".scene").turnStep = c.next;
     const step = c.turn, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };

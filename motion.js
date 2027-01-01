@@ -229,16 +229,21 @@ const fly = (s, wait) => {
   host.animate([{ opacity: 0 }, { opacity: 0 }], { duration: end + 30 }).onfinish = () => requestAnimationFrame(() => requestAnimationFrame(() => cards.forEach(x => x.replaceWith())));
 };
 
-/* ---------- скидка: «100%» разрезается пополам, половины разъезжаются, из разреза выходит «−50%» ---------- */
-const slam = (s, wait) => {
-  const p = $(".pct", s), t = p && $(".w>span", p); if (!t) return;
+/* ---------- скидка: «100%» разрезается пополам, половины разъезжаются, из разреза выходит «−50%» ----------
+   full: «100%» стоит целиком и ждёт. slam: человек листнул (событие mm-cut из reveal.js), режем */
+const full = (s, wait) => {
+  const p = $(".pct", s); if (!p) return null; $$(".halves", p).forEach(x => x.replaceWith());
   const box = add(p, {}, "halves"), parts = [0, 1].map(i => { const d = add(box, {}, "half h" + i); d.textContent = "100%"; return d; }), line = add(box, {}, "knife");
   box.setAttribute("aria-hidden", "true");
-  const cutAt = wait + 780, far = innerWidth * 1.1;
-  box.animate([{ opacity: 0 }, { opacity: 0 }], { duration: wait });
+  parts.forEach(d => d.animate([{ transform: "translate3d(0,24%,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, delay: wait, easing: OUT, fill: "backwards" }));
+  line.style.transform = "scaleX(0)"; return box;
+};
+const slam = s => {
+  const p = $(".pct", s), t = p && $(".w>span", p); if (!t) return;
+  const box = $(".halves", p) || full(s, 0), parts = $$(".half", box), line = $(".knife", box), cutAt = 240, far = innerWidth * 1.1;
+  parts.forEach(x => x.getAnimations().forEach(q => q.finish()));
   parts.forEach((d, i) => {
     const z = i ? 1 : -1;
-    d.animate([{ transform: "translate3d(0,24%,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 380, delay: wait, easing: OUT, fill: "backwards" });
     d.animate([{ transform: "none", easing: OUT }, { transform: `translate3d(${z * 5}%,${z * 5}%,0)`, offset: .3, easing: IN }, { transform: `translate3d(${z * far}px,${z * 5}%,0)` }], { duration: 760, delay: cutAt, fill: "forwards" });
   });
   line.animate([{ transform: "scaleX(0)", transformOrigin: "0 50%", easing: BOTH }, { transform: "scaleX(1)", transformOrigin: "0 50%", offset: .5 }, { transform: "scaleX(1)", transformOrigin: "100% 50%", offset: .51, easing: BOTH }, { transform: "scaleX(0)", transformOrigin: "100% 50%" }], { duration: 520, delay: cutAt - 220, fill: "both" });
@@ -302,7 +307,7 @@ const fetchAll = () => $$("main img[loading=lazy]").forEach(i => { i.loading = "
 [$(".burger"), $(".dots")].forEach(x => x && ["pointerenter", "click", "focusin"].forEach(k => x.addEventListener(k, fetchAll, { once: true })));
 addEventListener("scene-go", e => {
   const { from, to, dir, far, menu } = e.detail;
-  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); film.stop(); silk.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f", "fx-r", "fx-j"); if (held) { held.cancel(); held = null; }
+  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); film.stop(); silk.stop(); $$(".halves").forEach(x => { if (!from.contains(x)) x.replaceWith(); }); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f", "fx-r", "fx-j"); if (held) { held.cancel(); held = null; }
   if (far && dir) { flown = false; root.classList.add("fx-on", "fx-m"); wait = leap(from, to, dir, menu); header(wait); if (seen++ < 2) watch(); return; }
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
@@ -313,8 +318,10 @@ addEventListener("scene", e => {
   dispatchEvent(new CustomEvent("mm-calm", { detail: wait + 700 }));
   clearTimeout(soon); soon = setTimeout(() => ahead(s), wait + 1500);
   if (P2) return;
-  if (!(root.classList.contains("fx-f") && s.matches(".trace")) && !(root.classList.contains("fx-r") && s.matches(".rest"))) fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0 && !e.detail.far) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
+  if (!(root.classList.contains("fx-f") && s.matches(".trace")) && !(root.classList.contains("fx-r") && s.matches(".rest"))) fly(s, wait); flip(s, wait); if (s.id === "sale" && (e.detail.dir >= 0 || e.detail.far)) full(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0 && !e.detail.far) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });
+
+addEventListener("mm-cut", e => slam(e.detail)); if (here && here.id === "sale") full(here, 0);
 
 /* ---------- первое открытие ---------- */
 /* одна птица ведёт за собой «Спорт проще, когда ты», к ней со всех сторон слетается стая и собирается в «не один», потом появляется остальное */

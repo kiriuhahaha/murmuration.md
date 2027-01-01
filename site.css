@@ -594,7 +594,7 @@ html:not(.deck) .flip{display:none}
 @media(max-width:759px) and (max-height:680px){.rest .say.now{margin-top:12px;padding-left:12px}.trace.rest .pic{height:17vh}}
 @media(max-width:759px){.rest .say.hot{margin-top:12px}}@media(max-width:759px) and (min-height:681px) and (max-height:780px){.trace.rest .pic{height:20vh}}@media(max-width:339px){.trace.rest .pic{height:15vh}}
 /* игрок с мячом на телефоне: кадр шире, поэтому мяч и стопы видны целиком при любой высоте рамки */
-@media(max-width:759px){.view .solo img{object-position:50% 10%}}
+@media(max-width:759px){.view .solo img{object-position:50% 10%}.view picture:nth-child(3) img{object-position:50% 7%}}
 @media(min-width:760px) and (max-aspect-ratio:1/1){.view{top:auto;height:auto;aspect-ratio:.72}.view .solo img{object-position:92% 50%}}
 /* 31.12: комментарии, «отправить», «сохранить» */
 [data-do=save][aria-pressed=true] svg{fill:currentColor;animation:beat .4s var(--ease)}
@@ -638,6 +638,7 @@ html:not(.deck) .flip{display:none}
 @media(min-width:760px) and (max-height:690px){.join .in>h2,.join .age{display:inline-block;margin:0 18px 6px 0}.join .age{font-size:16px}}
 @media(min-width:760px) and (max-height:690px){.join.scene{padding-top:70px}.join .f input{height:38px}.join .apply{gap:6px}.join .chips span{min-height:32px;padding:3px 10px}.join .btn{min-height:44px;padding:8px 20px}.join .ask{margin-top:4px}.join .in>h2{font-size:30px}}
 .pct{position:relative}.pct .w>span{display:inline-block;transform-origin:50% 50%}.halves{position:absolute;inset:0;color:var(--blue)}.half{position:absolute;left:0;top:0;white-space:nowrap;will-change:transform}.h0{clip-path:inset(-20% -20% 50% -20%)}.h1{clip-path:inset(50% -20% -20% -20%)}
+.deck .sale.full .pct .w,.deck .sale.full .till .w{visibility:hidden}
 .knife{position:absolute;left:-3%;width:106%;top:50%;height:.045em;margin-top:-.0225em;background:var(--orange)}
 .past{margin-top:12px;max-width:46ch;font-size:16px;line-height:1.35;font-weight:600;color:var(--blue)}@media(min-width:760px){.past{margin-top:18px;font-size:clamp(18px,1.5vw,26px)}}
 .crowd>.sky{display:none} /* здесь фото на весь экран: птицы не летают поверх людей */
@@ -699,9 +700,9 @@ html:not(.deck) .flip{display:none}
 .deck.fx-m .scene.on,.deck.fx-m .p2 .scene.on{animation:swap .01s linear var(--sc) both}
 .deck.fx-on .on .rise{transition-duration:1.1s,.8s}.deck.fx-f .trace.on .pic,.deck.fx-r .rest.on .pic{transition-duration:.01s}
 /* летающий телефон (phone3d.js): пока модели нет, стоит плоский */
-.faq .phone{position:absolute!important;z-index:1;cursor:pointer;-webkit-tap-highlight-color:transparent;margin:0;max-width:none}.faq .phone canvas{position:absolute;inset:0;width:100%;height:100%}
+.faq .phone{position:absolute!important;z-index:1;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;margin:0;max-width:none}.faq .phone canvas{position:absolute;inset:0;width:100%;height:100%}
 .faq .phone img{position:absolute;top:50%;left:50%;height:78%;width:auto;aspect-ratio:560/1220;object-fit:cover;border-radius:13%/6%;border:5px solid var(--orange);transform:translate(-50%,-50%) rotate(7deg);background:var(--navy)}
-.faq .phone.live img{display:none}
+.faq .phone.live img{display:none}.faq .phone.held{cursor:grabbing}
 .deck .faq .phone{opacity:0;transition:opacity .35s}.deck .faq.on .phone{opacity:1;transition:opacity .3s}.deck.fx-m .faq.gone .phone{transition-delay:var(--sc)}
 @media(min-width:760px){.faq .phone{right:5vw;top:0;width:min(38vw,80vh);height:100%}}
 @media(max-width:759px){.faq .phone{left:0;right:0;bottom:72px;height:min(38vh,calc(100vh - 446px));height:min(38vh,calc(100svh - 446px));transform-origin:50% 100%;transition:opacity .35s,transform .6s var(--ease)!important}.faq:has([open]) .phone{transform:scale(.66)}.faq.scene::before{display:none}.faq .in{margin-top:12px}}
@@ -759,19 +760,18 @@ html:not(.deck) .flip{display:none}
 .fx .goal{position:absolute;will-change:transform}.fx .goal>div{position:absolute;left:0;top:0;width:100%;font-family:"Benzin",sans-serif;font-weight:700;will-change:opacity}.deck .fx .goal .w>span{opacity:1!important;animation:none!important}
 .deck.fx-j .on h2,.deck.fx-j .on h2.rise{transition:none}.deck.fx-j .on h2 .w>span{opacity:1;animation:none}
 .mo-x .menu,.mo-x .menu *,.mo-x .top,.mo-x .top *{transition:none!important}.mo-x .menu{pointer-events:none}
-/* текст идёт блоками за прокруткой (reveal.js, страница участников): .b блок, .k1 слово, .lc буква заголовка, .one блоки сменяют друг друга, .sum остаются */
+/* текст идёт блоками за прокруткой (reveal.js, страница участников): .b блок, .k1 его часть (заголовок, абзац), .one блоки сменяют друг друга, .sum остаются */
 .rv{--tint:var(--lime)}.rv[data-bg=white],.rv[data-bg=lime],.rv[data-bg=orange]{--tint:var(--blue)}
-.deck .scene.rv.on h2 .w>span{opacity:1;animation:none}.rv .lc,.rv .k1{display:inline-block}.rv .k1.fl{display:inline}
-.deck .rv.on h2 .lc{animation:let .6s cubic-bezier(.2,.8,.2,1) calc(var(--t0,0s) + var(--l)*24ms) backwards}
-@keyframes let{0%{opacity:0;transform:translate3d(0,calc(var(--bd,1)*.55em),0);color:var(--tint)}55%{opacity:1;color:var(--tint)}}
-.deck .rv.on.nol h2 .lc,.deck .fx .goal .lc{animation:none!important;opacity:1}
-.deck .rv .b{opacity:0;visibility:hidden}
-.deck .rv .b.on{opacity:1;visibility:visible;transform:none;transition:opacity .16s calc(var(--t1,0s) - .04s)}
-.deck .rv .b.was{transform:translate3d(0,calc(var(--bd,1)*-5vh),0) scale(.94);transition:opacity .26s ease-in,transform .3s cubic-bezier(.5,0,.9,.5),visibility 0s .3s}
-.deck .rv .b.on .k1,.deck .rv .b.was .k1,.deck .rv .tales li.on .k1,.deck .rv .tales li.on .k0{animation:k1 .5s cubic-bezier(.2,.8,.2,1) calc(var(--t1,.12s) + var(--k)*17ms) backwards}
-@keyframes k1{from{opacity:0;transform:translate3d(0,calc(var(--bd,1)*.7em),0)}}
-.deck .rv li.b.on:not(.stage li),.deck .rv .btn.b.on,.deck .rv .buyrow.b.on{transition:none;animation:pop .7s cubic-bezier(.2,.9,.25,1) var(--t1,0s) backwards}
-@keyframes pop{from{opacity:0;transform:perspective(800px) translate3d(0,34px,-220px) rotate(var(--r,-4deg))}}
+.deck .scene.rv.on h2 .w>span{opacity:1;animation:let .55s cubic-bezier(.2,.8,.2,1) calc(var(--t0,0s) + var(--n,0)*60ms) backwards}.deck .sale.rv.on h2 .w>span{animation:none}
+@keyframes let{from{opacity:0;transform:translate3d(0,calc(var(--bd,1)*.5em),0)}}
+.deck .scene.rv.on.nol h2 .w>span{animation:none;opacity:1}
+.deck .rv .b{opacity:0;visibility:hidden}.deck .rv.on .b{will-change:transform,opacity}
+.deck .rv .b.on{opacity:1;visibility:visible;transform:none;transition:none}
+.deck .rv .b.was{transform:translate3d(0,calc(var(--bd,1)*-4vh),0);transition:opacity .16s linear,transform .18s ease-in,visibility 0s .18s}
+.deck .rv .b.on.k1,.deck .rv .b.on .k1,.deck .rv .tales li.on .k1{animation:k1 .42s cubic-bezier(.16,.84,.3,1) calc(var(--t1,.05s) + var(--k)*55ms) backwards}
+@keyframes k1{from{opacity:0;transform:translate3d(0,calc(var(--bd,1)*4vh),0)}}
+.deck .rv li.b.on:not(.stage li),.deck .rv .btn.b.on,.deck .rv .buyrow.b.on{transition:none;animation:pop .5s cubic-bezier(.16,.84,.3,1) var(--t1,0s) backwards}
+@keyframes pop{from{opacity:0;transform:translate3d(0,34px,0) scale(.92) rotate(var(--r,-4deg))}}
 .deck .rv.rv0 .b,.deck .rv.rv0 .k1{transition:none!important;animation:none!important}
 /* слайд уходит: его блок гаснет вместе с ним или стоит, пока его не закрыли ленты */
 .deck .scene.rv:not(.on) .b.on{opacity:0;transition:opacity .22s}.deck.fx-m .scene.rv:not(.on) .b.on{transition:opacity .01s var(--sc)}

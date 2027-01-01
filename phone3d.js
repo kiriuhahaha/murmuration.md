@@ -85,19 +85,26 @@ const Phone = (cv, o) => {
   const fine = gl.getExtension("EXT_texture_filter_anisotropic");
   [o.logo, ...o.shots].forEach((src, u) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
   gl.uniform1i(U.logo, 0); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
-  let now_ = -1, since = 0, raf = 0, t0 = 0, spin0 = 0, turns = 0, aim = [0, 0], lean = [0, 0], box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0;
+  let now_ = -1, since = 0, raf = 0, t0 = 0, spin0 = 0, turns = 0, aim = [0, 0], lean = [0, 0], box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0, T = 0, rate = 1, held = false, vel = 0, due = 0, tilt = 0, tiltTo = 0, started = false; /* T: своё время вращения, рука двигает его вперёд и назад */
   const size = () => { const w = Math.max(1, Math.round(box[0] * box[2] * low)), h = Math.max(1, Math.round(box[1] * box[2] * low)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h); };
+  const angle = () => Math.PI * 2 * (T - 3.4) / TURN, push = a => { let n = 6; while (n--) T += a / 6 / (1 - .7 * Math.cos(angle())) * TURN / (Math.PI * 2); }; /* push: повернуть корпус ровно на угол a */
+  /* держат: идёт точно за рукой. Отпустили: докручивается по инерции и мягко возвращается к своему полёту */
+  const move = dt => {
+    if (due) { const q = held ? due * (1 - Math.exp(-dt * 38)) : due; push(q); due -= q; if (Math.abs(due) < 1e-4) due = 0; }
+    if (!held && vel) { push(vel * dt); vel *= Math.exp(-dt * 1.7); if (Math.abs(vel) < .25) vel = 0; }
+    rate += ((held || calm ? 0 : vel ? .15 : 1) - rate) * (1 - Math.exp(-dt * (held ? 14 : 2))); T += dt * rate; tilt += ((held ? tiltTo : 0) - tilt) * (1 - Math.exp(-dt * (held ? 20 : 3)));
+  };
   const pose = t => {
     /* влетает снизу и дальше крутится одним непрерывным движением, как на невесомости: экраном к нам плывёт медленно, спиной проходит быстрее.
        Нигде не останавливается и не дёргается. Наклон и крен идут от того же поворота, поэтому всё движение цельное */
-    const i = calm ? 1 : 1 - Math.pow(1 - Math.min(1, t / 2.6), 4), f = calm ? -.5 : Math.PI * 2 * (t - 3.4) / TURN;
+    const i = calm ? 1 : 1 - Math.pow(1 - Math.min(1, t / 2.6), 4), f = calm && !due && !T ? -.5 : angle();
     let yaw = f - .7 * Math.sin(f) - (1 - i) * 5 + turns * Math.PI * 2; if (spin0) { const q = (clock() - spin0) / 1900; yaw += soft(q) * Math.PI * 2; if (q >= 1) { spin0 = 0; turns++; } }
-    return { yaw: yaw + lean[0] * .3, pitch: .09 + Math.sin(f - .6) * .05 + lean[1] * .2 - (1 - i) * .35, roll: -.12 + Math.sin(f * .5) * .035, y: Math.sin(f + 1) * .025 - (1 - i) * 1.5, x: 0, k: .85 + .15 * i };
+    return { yaw: yaw + lean[0] * .3, pitch: .09 + Math.sin(f - .6) * .05 + lean[1] * .2 + tilt - (1 - i) * .35, roll: -.12 + Math.sin(f * .5) * .035, y: Math.sin(f + 1) * .025 - (1 - i) * 1.5, x: 0, k: .85 + .15 * i };
   };
   const draw = () => {
     raf = requestAnimationFrame(draw); const now = performance.now(), t = (clock() - t0) / 1000; if (t < 0) return;
     /* не успеваем: рисуем мельче, зато ровно */
-    if (was) { seen++; if (now - was > 37) slow++; if (seen >= 20) { if (slow >= 7 && low > .55) { low *= .8; size(); } seen = slow = 0; } } was = now;
+    if (was) { seen++; if (now - was > 37) slow++; if (seen >= 20) { if (slow >= 7 && low > .55) { low *= .8; size(); } seen = slow = 0; } } const dt = Math.min(.05, was ? (now - was) / 1000 : 0); was = now; if (t < .05 || !started) { started = true; T = t; } else move(dt);
     lean[0] += (aim[0] - lean[0]) * .06; lean[1] += (aim[1] - lean[1]) * .06;
     const p = pose(t), [a, b, c] = [p.yaw, p.pitch, p.roll], [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)];
     /* поворот: вокруг своей оси, наклон к зрителю, крен */
@@ -112,9 +119,10 @@ const Phone = (cv, o) => {
     if (m.shots) m.shots.forEach((src, u) => { gl.activeTexture(gl.TEXTURE1 + u); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); });
     if (m.box) { box = m.box; size(); }
     if (m.warm) { gl.uniform1i(U.scr, 1); gl.uniform2f(U.S, 0, 0); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
-    if (m.play) { halt(); t0 = m.play; spin0 = turns = since = 0; now_ = -1; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); raf = requestAnimationFrame(draw); }
+    if (m.play) { halt(); t0 = m.play; spin0 = turns = since = vel = due = tilt = tiltTo = 0; rate = 1; held = started = false; now_ = -1; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); raf = requestAnimationFrame(draw); }
     if (m.halt) halt(); if (m.stop) { halt(); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
     if (m.spin && !spin0) spin0 = clock(); if (m.aim) aim = m.aim;
+    if (m.grab) { held = true; vel = due = 0; } if (m.turn) { due += m.turn[0]; tiltTo = m.turn[1]; } if (m.free !== undefined) { held = false; vel = m.free; }
   };
 };
 /* ---------- отдельный поток ---------- */
@@ -190,7 +198,28 @@ document.addEventListener("visibilitychange", () => { if (document.hidden) stop(
 addEventListener("resize", () => { if (playing) send({ box: size() }); });
 /* сменили язык: подписи на экране другие */
 let lang = root.lang; new MutationObserver(() => { if (root.lang !== lang) { lang = root.lang; if (send) redo(); } }).observe(root, { attributes: true, attributeFilter: ["lang"] });
-box.addEventListener("click", () => { if (playing) send({ spin: 1 }); });
+/* рукой, как карусель: тянешь вбок, телефон поворачивается за пальцем или мышкой и докручивается по инерции. Вверх и вниз листается слайд. Нажатие: полный оборот */
+let hold = null, eat = false;
+const grab = (x, y, t) => { eat = false; if (playing) hold = { x, y, lx: x, side: false, log: [[t, x]], k: 2.5 / Math.max(90, Math.min(cv.clientHeight * .42, cv.clientWidth * .7)) }; };
+const pull = (x, y, t) => {
+  const h = hold; if (!h) return false;
+  if (!h.side) { const dx = Math.abs(x - h.x); if (dx < 6 || dx <= Math.abs(y - h.y)) return false; h.side = eat = true; h.lx = x; box.classList.add("held"); send({ grab: 1 }); }
+  h.log.push([t, x]); while (h.log.length > 2 && t - h.log[0][0] > 90) h.log.shift();
+  send({ turn: [(x - h.lx) * h.k, Math.max(-.45, Math.min(.45, (y - h.y) * h.k * .35))] }); h.lx = x; return true;
+};
+const drop = t => {
+  const h = hold; hold = null; if (!h || !h.side) return; box.classList.remove("held"); setTimeout(() => { if (!hold) eat = false; }, 350);
+  const p = h.log[0], q = h.log[h.log.length - 1], dt = q[0] - p[0], v = dt > 4 && t - q[0] < 70 ? (q[1] - p[1]) / dt * 1000 * h.k : 0; send({ free: Math.max(-14, Math.min(14, v)) });
+};
+box.addEventListener("touchstart", e => { if (e.touches.length > 1) return drop(e.timeStamp); grab(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp); }, { passive: true });
+box.addEventListener("touchmove", e => { if (e.touches.length === 1 && pull(e.touches[0].clientX, e.touches[0].clientY, e.timeStamp)) { e.stopPropagation(); if (e.cancelable) e.preventDefault(); } }, { passive: false });
+["touchend", "touchcancel"].forEach(k => box.addEventListener(k, e => drop(e.timeStamp), { passive: true }));
+box.addEventListener("dragstart", e => e.preventDefault());
+box.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) { grab(e.clientX, e.clientY, e.timeStamp); e.preventDefault(); } });
+addEventListener("pointermove", e => { if (e.pointerType === "mouse") pull(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
+["pointerup", "pointercancel"].forEach(k => addEventListener(k, e => { if (e.pointerType === "mouse") drop(e.timeStamp); }));
+let rest = 0; box.addEventListener("wheel", e => { if (!playing || Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return; e.preventDefault(); e.stopPropagation(); if (!rest) send({ grab: 1 }); send({ turn: [-e.deltaX * .006, 0] }); clearTimeout(rest); rest = setTimeout(() => { rest = 0; send({ free: 0 }); }, 110); }, { passive: false });
+box.addEventListener("click", () => { if (playing && !eat) send({ spin: 1 }); eat = false; });
 if (!small) { let busy = 0; scene.addEventListener("pointermove", e => { if (!playing || busy) return; busy = 1; requestAnimationFrame(() => { busy = 0; }); send({ aim: [e.clientX / innerWidth * 2 - 1.4, e.clientY / innerHeight * 2 - 1] }); }, { passive: true }); }
 if (!root.classList.contains("deck")) new IntersectionObserver(x => x[0].isIntersecting ? play(0) : stop(1)).observe(box); else if (scene.classList.contains("on")) play(300);
 })();

@@ -1,19 +1,17 @@
 /* Одна стая на фоне, за текстом и фото: летит, как скворцы в мурмурации.
-   Каждая птица заранее нарисована с размытием, поэтому на телефоне это почти ничего не стоит. */
+   Каждая птица заранее нарисована с размытием, поэтому на телефоне это почти ничего не стоит.
+   Считается и рисуется в отдельном потоке: текст и переходы стаю не ждут. Если браузер так не умеет, всё работает на странице. */
 (() => {
 "use strict";
-if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
-const TOUCH = !matchMedia("(hover:hover) and (pointer:fine)").matches, DECK = document.documentElement.classList.contains("deck");
-const cv = document.createElement("canvas"), ctx = cv.getContext("2d");
-cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
-document.body.insertBefore(cv, document.querySelector("main"));
-const CALM = document.body.matches(".p2");
 const B = "#0635FF", L = "#D9FF0B", O = "#FC6728";
 const COL = { dark: [L, O, B, O, L, B], blue: [L, O, L, O, O, L], light: [B, O, B, L, O, B], lime: [B, O, B, O, O, B], orange: [L, B, L, B, B, L] }; /* только цвета бренда; цвет самого фона на нём не виден, поэтому там два других */
 const ALPHA = { dark: .46, blue: .56, light: .34, lime: .34, orange: .46 };
 const FRAMES = 10, SIZE = 96, SOFT = [1.8, 3, 4.6]; /* близкие, средние, дальние */
+const Flock = (cv, { TOUCH, CALM }) => {
+const ctx = cv.getContext("2d");
+let tone = "dark", raf = 0;
 const birds = [];
-let W = 0, H = 0, dpr = 1, time = 0, last = 0, raf = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0, scare = 0;
+let W = 0, H = 0, dpr = 1, time = 0, last = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0, scare = 0;
 
 /* силуэт стрижа сверху, клювом вправо. w: размах крыльев от 0 до 1 */
 const swift = (c, w) => {
@@ -27,7 +25,7 @@ const swift = (c, w) => {
 /* размытие через тень: работает и в Safari */
 const cache = {};
 const sheet = (col, soft) => cache[col + soft] || (cache[col + soft] = (() => {
-  const s = document.createElement("canvas"); s.width = SIZE * FRAMES; s.height = SIZE; const c = s.getContext("2d");
+  const s = typeof document === "undefined" ? new OffscreenCanvas(SIZE * FRAMES, SIZE) : document.createElement("canvas"); s.width = SIZE * FRAMES; s.height = SIZE; const c = s.getContext("2d");
   c.shadowColor = col; c.shadowBlur = SOFT[soft] * 2; c.shadowOffsetX = 4000;
   for (let i = 0; i < FRAMES; i++) { c.save(); c.translate(SIZE * (i + .5) - 4000, SIZE / 2); c.scale(SIZE * .38, SIZE * .38); swift(c, i / (FRAMES - 1)); c.restore(); }
   return s;
@@ -39,9 +37,9 @@ const sheet = (col, soft) => cache[col + soft] || (cache[col + soft] = (() => {
 const NB = 6, PAST = 128;
 let n = 0, P, V, A, Q, Z, V0 = 100, R0 = 40, RX = 200, RY = 90, RZ = 90, tick = 0, head = 0, acc = 0;
 const C = [0, 0, 0], D = [1, 0, 0], log = new Float32Array(PAST * 3); /* центр стаи, её курс и недавние курсы */
-const resize = () => {
-  const same = innerWidth === W && birds.length;
-  W = innerWidth; H = innerHeight; dpr = Math.min(TOUCH ? .9 : .8, Math.sqrt(9e5 / (W * H))); /* птицы мягкие, поэтому холст маленький: видеокарте почти нечего рисовать */
+const resize = (w, h) => {
+  const same = w === W && birds.length;
+  W = w; H = h; dpr = Math.min(TOUCH ? .9 : .8, Math.sqrt(9e5 / (W * H))); /* птицы мягкие, поэтому холст маленький: видеокарте почти нечего рисовать */
   cv.width = W * dpr; cv.height = H * dpr;
   if (same) return;
   const weak = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 3, small = W < 700;
@@ -68,10 +66,6 @@ const near = i => { /* шесть ближайших соседей: так же
     let k = NB - 1; while (k > 0 && bd[k - 1] > d) { bd[k] = bd[k - 1]; Q[o + k] = Q[o + k - 1]; k--; } bd[k] = d; Q[o + k] = j;
   }
 };
-const first = document.querySelector(".scene.on") || document.querySelector(".scene");
-const name = el => el.dataset.bg === "lime" ? "lime" : el.dataset.tone;
-let tone = first ? name(first) : "dark";
-
 const STEP = 1 / 30;
 const fly = () => {
   const t = time += STEP, h = STEP;
@@ -144,7 +138,6 @@ const draw = () => {
     ctx.drawImage(sheet(cols[b.ci], d), fr * SIZE, 0, SIZE, SIZE, -s / 2, -s / 2, s, s);
   }
 };
-let back = 0, gone = 0;
 const loop = now => {
   raf = requestAnimationFrame(loop);
   if (TOUCH && now - last < 30) return; /* на телефоне 30 кадров в секунду: беречь батарею */
@@ -152,20 +145,60 @@ const loop = now => {
   if (now < hold) return;
   step(dt); draw();
 };
-const run = () => { cancelAnimationFrame(raf); if (!document.hidden) { last = performance.now(); raf = requestAnimationFrame(loop); } };
-document.addEventListener("visibilitychange", run);
-addEventListener("mm-calm", e => { hold = Math.max(hold, performance.now() + e.detail); }); /* карусель крутится: телефон занят только ей */
-addEventListener("resize", resize);
+const run = show => { cancelAnimationFrame(raf); if (show) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+return m => {
+  if (m.size) resize(...m.size);
+  if (m.tone) tone = m.tone;
+  if (m.hold) hold = Math.max(hold, performance.now() + m.hold);
+  if (m.draw) draw();
+  if (m.at) { px = m.at[0]; py = m.at[1]; scare = Math.min(1, scare + m.at[2]); }
+  if (m.run !== undefined) run(m.run);
+};
+};
+
+/* ---------- отдельный поток ---------- */
+if (typeof document === "undefined") {
+  let F = null;
+  onmessage = e => {
+    const m = e.data;
+    if (m.ask) { let ok = false; try { const c = new OffscreenCanvas(2, 2).getContext("2d"); ok = !!self.requestAnimationFrame && !!c && "shadowBlur" in c; } catch (x) {} postMessage(ok); }
+    else if (m.cv) F = Flock(m.cv, m.o); else if (F) F(m);
+  };
+  return;
+}
+
+/* ---------- страница ---------- */
+if (matchMedia("(prefers-reduced-motion:reduce)").matches) return;
+const TOUCH = !matchMedia("(hover:hover) and (pointer:fine)").matches, DECK = document.documentElement.classList.contains("deck"), CALM = document.body.matches(".p2");
+const cv = document.createElement("canvas"); cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
+document.body.insertBefore(cv, document.querySelector("main"));
+const first = document.querySelector(".scene.on") || document.querySelector(".scene"), name = el => el.dataset.bg === "lime" ? "lime" : el.dataset.tone;
+let tone = first ? name(first) : "dark", until = 0, feed = null, back = 0, gone = 0, mx = 0, my = 0, fear = 0, queued = false;
+const send = m => { if (feed) feed(m); }, calm = ms => { until = Math.max(until, performance.now() + ms); send({ hold: ms }); };
+const start = f => { feed = f; f({ size: [innerWidth, innerHeight], tone, hold: Math.max(1, until - performance.now()), run: !document.hidden }); };
+const o = { TOUCH, CALM }, here = () => start(Flock(cv, o));
+let w = null; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("birds.js"); } catch (e) {}
+if (!w) here();
+else {
+  let done = false; const bad = () => { if (!done) { done = true; w.terminate(); here(); } }, t = setTimeout(bad, 2500); w.onerror = bad;
+  w.onmessage = e => { if (done) return; clearTimeout(t); if (!e.data) return bad(); done = true; const c = cv.transferControlToOffscreen(); w.postMessage({ cv: c, o }, [c]); start(m => w.postMessage(m)); };
+  w.postMessage({ ask: 1 });
+}
+document.addEventListener("visibilitychange", () => send({ run: !document.hidden }));
+addEventListener("mm-calm", e => calm(e.detail)); /* карусель крутится: телефон занят только ей */
+addEventListener("resize", () => send({ size: [innerWidth, innerHeight], draw: 1 }));
 /* при смене экрана стая на миг тает и появляется в цветах нового блока */
 addEventListener("scene", e => {
-  const next = name(e.detail.el); if (CALM) e.detail.el.prepend(cv); if (!e.detail.dir) { tone = next; return; }
-  cv.classList.add("away"); hold = Math.max(hold, performance.now() + 380);
+  const next = name(e.detail.el); if (CALM) e.detail.el.prepend(cv); if (!e.detail.dir) { tone = next; send({ tone }); return; }
+  cv.classList.add("away"); calm(380);
   /* возвращаем стаю, только когда ленты уже ушли: под ними браузер ждёт невидимый холст и подвисает */
   clearTimeout(gone); gone = setTimeout(() => { cv.style.display = "none"; }, 160);
-  clearTimeout(back); back = setTimeout(() => { tone = next; draw(); cv.style.display = ""; cv.getBoundingClientRect(); cv.classList.remove("away"); }, hold - performance.now() + 20);
+  clearTimeout(back); back = setTimeout(() => { tone = next; send({ tone, draw: 1 }); cv.style.display = ""; cv.getBoundingClientRect(); cv.classList.remove("away"); }, until - performance.now() + 20);
 });
-if (!TOUCH) addEventListener("pointermove", e => { px = e.clientX / W - .5; py = e.clientY / H - .5; scare = Math.min(1, scare + Math.hypot(e.movementX || 0, e.movementY || 0) * .006); }, { passive: true });
-if (!DECK) addEventListener("scroll", () => { for (const s of document.querySelectorAll(".scene")) { const r = s.getBoundingClientRect(); if (r.top < H / 2 && r.bottom > H / 2) tone = name(s); } }, { passive: true });
+if (!TOUCH) addEventListener("pointermove", e => {
+  mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; fear += Math.hypot(e.movementX || 0, e.movementY || 0) * .006;
+  if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; send({ at: [mx, my, Math.min(1, fear)] }); fear = 0; }); }
+}, { passive: true });
+if (!DECK) addEventListener("scroll", () => { for (const s of document.querySelectorAll(".scene")) { const r = s.getBoundingClientRect(); if (r.top < innerHeight / 2 && r.bottom > innerHeight / 2 && tone !== name(s)) { tone = name(s); send({ tone }); } } }, { passive: true });
 if (CALM && first && DECK) first.prepend(cv); /* экраны партнёров непрозрачные: стая живёт внутри текущего экрана, под текстом */
-resize(); run();
 })();
