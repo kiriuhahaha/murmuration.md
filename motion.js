@@ -44,45 +44,48 @@ const kind = (from, to, dir) => {
 const MAIN = ["lime", "orange", "blue"], pen = document.createElement("canvas").getContext("2d");
 let turn = 0;
 const fall = (i, n, color, o) => {
-  const b = add(front, { left: i * 100 / n + "%", width: 100 / n + .4 + "%", top: 0, height: "100%", background: color }, "band");
-  b.animate([{ transform: "translateY(-102%)", easing: "cubic-bezier(.3,.05,.2,1)" }, { transform: "translateY(0)", offset: o.cover, easing: "linear" }, { transform: "translateY(0)", offset: o.leave, easing: "cubic-bezier(.6,0,.55,1)" }, { transform: "translateY(102%)" }], { duration: o.total, delay: o.delay, fill: "both" });
+  const b = add(front, { left: i * 100 / n + "%", width: 100 / n + .4 + "%", top: "-8%", height: "116%", borderRadius: "50% / 6.5%", background: color }, "band");
+  b.animate([{ transform: "translateY(-102%)", easing: "cubic-bezier(.45,0,.2,1)" }, { transform: "translateY(0)", offset: o.cover, easing: "linear" }, { transform: "translateY(0)", offset: o.leave, easing: "cubic-bezier(.6,0,.3,1)" }, { transform: "translateY(102%)" }], { duration: o.total, delay: o.delay, fill: "both" });
 };
 /* «Уже провели»: здесь полосы горизонтальные, на каждой своё мероприятие, въезжают навстречу друг другу */
 const rows = text => {
-  const n = text.length, total = 2000, step = 60, H = innerHeight / n, pad = phone ? 20 : innerWidth * .05; turn++; front.style.zIndex = 10; pen.font = '700 100px "Benzin"';
+  const n = text.length, total = 2300, step = 60, H = innerHeight / n, pad = phone ? 20 : innerWidth * .05; turn++; front.style.zIndex = 10; pen.font = '700 100px "Benzin"';
   text.forEach((w, i) => {
     const c = MAIN[(i + turn) % 3], sign = i % 2 ? -1 : 1, at = v => `translateX(${v * sign}%)`, time = { duration: total, delay: i * step, fill: "both" };
     const b = add(front, { top: i * 100 / n + "%", height: 100 / n + .4 + "%", left: 0, width: "100%", background: C[c] }, "band"), px = Math.min(H * .7, (innerWidth - pad * 2) / (pen.measureText(w.toUpperCase()).width / 100) * .97);
     const t = add(b, { color: c === "blue" ? C.lime : C.navy, fontSize: px + "px", left: pad + "px" }, "say-l"); t.textContent = w;
-    t.animate([{ transform: `translate3d(${-sign * 40}vw,0,0)`, easing: OUT }, { transform: "none", offset: .3 }, { transform: "none" }], time);
-    b.animate([{ transform: at(-102), easing: OUT }, { transform: at(0), offset: .2, easing: "linear" }, { transform: at(0), offset: .78, easing: BOTH }, { transform: at(102) }], time);
+    t.animate([{ transform: `translate3d(${-sign * 30}vw,0,0)`, easing: OUT }, { transform: "none", offset: .42 }, { transform: "none" }], time);
+    b.animate([{ transform: at(-102), easing: "cubic-bezier(.45,0,.2,1)" }, { transform: at(0), offset: .27, easing: "linear" }, { transform: at(0), offset: .76, easing: "cubic-bezier(.6,0,.3,1)" }, { transform: at(102) }], time);
   });
   later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 40);
-  return 1560;
+  return open(880, 1960);
 };
 /* полосы закрывают и шапку: логотип под ними сразу меняет цвет (site.js), а когда полоса ушла, опускается на место уже новый */
 const header = at => later(() => [$(".top .brand"), ...$$(".top .right")].forEach((x, i) => {
-  if (!x) return; x.animate([{ translate: "0 -64px", opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 560, delay: 190 + i * 70, easing: "cubic-bezier(.2,1.25,.35,1)", fill: "backwards" });
-  if (!i) $("svg", x).animate([{ rotate: "-28deg", scale: ".7" }, { rotate: "0deg", scale: "1" }], { duration: 760, delay: 230, easing: "cubic-bezier(.2,1.5,.4,1)", fill: "backwards" });
+  if (!x) return; x.animate([{ translate: "0 -64px", opacity: 0 }, { translate: "0 0", opacity: 1 }], { duration: 760, delay: 190 + i * 70, easing: OUT, fill: "backwards" });
+  if (!i) $("svg", x).animate([{ rotate: "-28deg", scale: ".7" }, { rotate: "0deg", scale: "1" }], { duration: 900, delay: 230, easing: "cubic-bezier(.2,1.15,.35,1)", fill: "backwards" });
 }), at - 60);
-const bands = (type, s) => {
+/* --sc: старый слайд закрыт, можно менять. --sw: новый слайд открывается */
+const open = (sc, sw) => { root.style.setProperty("--sc", sc / 1000 + "s"); root.style.setProperty("--sw", sw / 1000 + "s"); return sw; };
+const bands = (type, s, from) => {
   if (s.id === "events") return rows(WORDS.events[ro() ? 1 : 0]);
-  const words = type === "words", n = 5, total = words ? 2060 : phone ? 840 : 920, step = words ? 42 : 34; turn++;
+  /* ленты цвета самого слайда на нём не видно, такие не берём */
+  const words = type === "words", n = 5, set = MAIN.filter(c => c !== from.dataset.bg), total = words ? 2300 : phone ? 1180 : 1260, step = words ? 50 : 45; turn++;
   front.style.zIndex = 10;
-  for (let i = 0; i < n; i++) fall(i, n, C[MAIN[(i + turn) % 3]], { total: words ? total + 130 : total, delay: i * step, cover: words ? .19 : .4, leave: words ? .8 : .56 });
+  for (let i = 0; i < n; i++) fall(i, n, C[set[(i + turn) % set.length]], { total: words ? total + 130 : total, delay: i * step, cover: words ? .23 : .42, leave: words ? .79 : .58 });
   if (words) {
     /* за цветными лентами падают синие: на ровном фоне слова легко прочитать */
-    for (let i = 0; i < n; i++) fall(i, n, C.blue, { total: total - 110, delay: 110 + i * step, cover: .2, leave: .8 });
+    for (let i = 0; i < n; i++) fall(i, n, C.blue, { total: total - 110, delay: 110 + i * step, cover: .24, leave: .79 });
     const text = WORDS[key(s)][ro() ? 1 : 0], m = text.length, pad = phone ? 20 : innerWidth * .07, room = innerHeight * (phone ? .5 : .74) / m; pen.font = '700 100px "Benzin"';
     const wide = Math.max(...text.map(t => pen.measureText(t.toUpperCase()).width)) / 100, px = Math.min(room * .84, (innerWidth - pad * 2) / wide * .97), top = (innerHeight - room * m) / 2;
     text.forEach((w, i) => {
       const t = add(front, { top: top + i * room + "px", height: room + "px", left: pad + "px", color: w.endsWith(":") ? C.white : C.lime, fontSize: px + "px" }, "say-l"); t.textContent = w;
-      t.animate([{ transform: `translate3d(0,${-room * 1.1}px,0)`, opacity: 0, easing: OUT }, { transform: "none", opacity: 1 }], { duration: 420, delay: 430 + i * 75, fill: "both" });
-      t.animate([{ transform: "none", opacity: 1 }, { transform: `translate3d(0,${room * .9}px,0)`, opacity: 0 }], { duration: 240, delay: 1560 + i * 18, easing: "ease-in", fill: "forwards" });
+      t.animate([{ transform: `translate3d(0,${-room * 1.1}px,0)`, opacity: 0, easing: OUT }, { transform: "none", opacity: 1 }], { duration: 620, delay: 520 + i * 80, fill: "both" });
+      t.animate([{ transform: "none", opacity: 1 }, { transform: `translate3d(0,${room * .9}px,0)`, opacity: 0 }], { duration: 420, delay: 1560 + i * 24, easing: "cubic-bezier(.5,0,.6,1)", fill: "forwards" });
     });
   }
   later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 160);
-  return words ? 1640 : phone ? 400 : 440;
+  return open(words ? 860 : phone ? 680 : 710, words ? 1960 : phone ? 880 : 940);
 };
 /* ---------- знак: рисуется на холсте, чтобы края были чёткими при любом размере ---------- */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), part = (t, a, b) => clamp((t - a) / (b - a));
@@ -104,12 +107,12 @@ const scenes2d = {
       const s = s0 * Math.pow(full / s0, q) * k; if (s <= .001) return; const e = smooth(clamp(q * 1.6));
       c.save(); c.translate(W / 2, H / 2); c.rotate(turn); c.scale(s, s); c.translate(-(m.w / 2 + (m.x - m.w / 2) * e), -(m.h / 2 + (m.y - m.h / 2) * e)); c.fillStyle = color; c.fill(m.p, "evenodd"); c.restore();
     };
-    const pop = t => { const x = part(t, 0, 340) - 1; return 1 + 2.4 * x * x * x + 1.4 * x * x; };
-    return { cover: 800, open: 900, end: 1480, draw: t => {
-      if (t < 800) { const z = Math.pow(part(t, 400, 790), 1.5), a = -.35 * (1 - smooth(part(t, 0, 420))); put(z, C.orange, a, pop(part(t, 40, 380) * 340) * 1.1); put(Math.pow(part(t, 430, 800), 1.5), C.lime, a, pop(t)); return; }
+    const zoom = (t, a, b) => { const x = part(t, a, b); return x * x * (1.6 - .6 * x); };
+    return { cover: 1000, open: 1230, end: 2000, draw: t => {
+      if (t < 1000) { const a = -.35 * (1 - smooth(part(t, 0, 620))); put(zoom(t, 380, 960), C.orange, a, smooth(part(t, 40, 480)) * 1.1); put(zoom(t, 420, 1000), C.lime, a, smooth(part(t, 0, 440))); return; }
       c.fillStyle = C.lime; c.fillRect(0, 0, W, H);
-      const o = part(t, 800, 1380), h = part(t, 880, 1480); if (o > 0) put(Math.pow(o, 1.35), C.orange, 0, smooth(part(t, 800, 960)));
-      if (h > 0) { c.globalCompositeOperation = "destination-out"; put(Math.pow(h, 1.35), "#000", 0, smooth(part(t, 880, 1040))); c.globalCompositeOperation = "source-over"; }
+      const o = zoom(t, 1000, 1880), h = zoom(t, 1120, 2000); if (o > 0) put(o, C.orange, 0, smooth(part(t, 1000, 1340)));
+      if (h > 0) { c.globalCompositeOperation = "destination-out"; put(h, "#000", 0, smooth(part(t, 1120, 1460))); c.globalCompositeOperation = "source-over"; }
     } };
   }
 };
@@ -119,7 +122,7 @@ const film = name => {
   const f = scenes2d[name](c, W, H); let t0 = 0;
   const step = now => { if (!cv.isConnected) return; if (!t0) t0 = now; const t = now - t0; if (t >= f.end) { cv.remove(); front.style.zIndex = ""; return; } c.clearRect(0, 0, W, H); f.draw(t); requestAnimationFrame(step); };
   requestAnimationFrame(step);
-  root.style.setProperty("--sc", f.cover / 1000 + .03 + "s"); root.style.setProperty("--sw", f.open / 1000 + "s"); return f.open;
+  return open(f.cover + 30, f.open);
 };
 /* ---------- «Каждый оставляет свой след»: ленты участников складываются во флаг, флаг стягивается в руку на фото (flag-gl.js) ---------- */
 const flag = (() => {
@@ -143,9 +146,9 @@ const flag = (() => {
     return [r.x + (r.w - nw * k) * ox + nw * k * .8, r.y + (r.h - nh * k) * oy + nh * k * .31, nh * k * .36];
   };
   const go = (to, dir) => {
-    const back = dir < 0 ? 1 : 0, T = 1.3, end = back ? 2.02 : 2.18, open = back ? 1540 : 1580;
+    const back = dir < 0 ? 1 : 0, T = 1.3, end = back ? 2.42 : 2.78, at = back ? 1880 : 1980;
     cv.style.visibility = "visible"; send(Object.assign(box(), { hand: back ? [0, 0, 1] : hand(to), back, T, end, t0: performance.timeOrigin + performance.now() + 20 })); clearTimeout(hide); hide = setTimeout(stop, end * 1000 + 120);
-    root.style.setProperty("--sc", "1.14s"); root.style.setProperty("--sw", open / 1000 + "s"); return open;
+    return open(1180, at);
   };
   addEventListener("resize", () => { if (state === "ok") setTimeout(() => send(Object.assign(box(), { warm: 1 })), 400); });
   return { prep, stop, go, can: () => state === "ok" && !lite };
@@ -250,7 +253,7 @@ addEventListener("scene-go", e => {
   timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f");
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); if (scenes2d[k]) { root.classList.add("fx-m"); wait = film(k); } else if (k === "flag") { root.classList.add("fx-m", "fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from); header(k === "flag" ? 1180 : wait); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); root.classList.add("fx-m"); if (k === "words") root.classList.add("fx-w"); if (scenes2d[k]) wait = film(k); else if (k === "flag") { root.classList.add("fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from, from); header(k === "flag" ? 1240 : wait); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;

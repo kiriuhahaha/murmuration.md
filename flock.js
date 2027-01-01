@@ -104,7 +104,7 @@ const go = o => {
   const legs = W ? [{ T: [.04, .34, .62, .98] }, { T: [1.7, 1.96, 2.2, 2.5] }] : [{ T: [.04, .38, .92, 1.32] }];
   const open = W ? 2.06 : .86, land = W ? 2.44 : 1.26, end = legs[legs.length - 1].T[3] + .4, c = head(o.to);
   const wall = document.createElement("div"); wall.className = "wall"; wall.style.background = hex[bg]; layer.insertBefore(wall, cv);
-  wall.animate([{ opacity: 0, easing: "ease-out" }, { opacity: 1, offset: .2 }, { opacity: 1, offset: 1 - .3 / (open + .22), easing: "ease-in-out" }, { opacity: 0 }], { duration: (open + .22) * 1000, fill: "both" });
+  wall.animate([{ opacity: 0, easing: "ease-in-out" }, { opacity: 1, offset: .32 / (open + .22) }, { opacity: 1, offset: 1 - .36 / (open + .22), easing: "ease-in-out" }, { opacity: 0 }], { duration: (open + .22) * 1000, fill: "both" });
   c.animate([{ opacity: 0 }, { opacity: 0, offset: .82 }, { opacity: 1 }], { duration: land * 1000 / .82 });
   if (W) { layer.insertBefore(W.s, cv); W.s.animate([{ opacity: 0 }, { opacity: 0, offset: .45 }, { opacity: 1, offset: .56 }, { opacity: 1, offset: .84 }, { opacity: 0 }], { duration: 2000, fill: "both" }); }
   fire({ dir: o.dir, fly: FLY[bg].map(x => RGB[x]), pts: W ? [A, W.p, C] : [A, C], legs, mid: 1.52, end });

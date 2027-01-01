@@ -217,7 +217,7 @@ if (deck) {
   go = i => {
     const t = performance.now();
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
-    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.matches(".fx-s,.fx-m") ? parseFloat(root.style.getPropertyValue("--sw")) * 1000 + 420 : root.classList.contains("fx-w") ? 1500 : 860); return true;
+    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.matches(".fx-s,.fx-m") ? parseFloat(root.style.getPropertyValue("--sw")) * 1000 + 300 : root.classList.contains("fx-w") ? 1500 : 860); return true;
   };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
   /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?», «Что есть у резидента», карусель (колесо, палец, клавиши). Вопросы открываются только нажатием */
@@ -555,29 +555,23 @@ $$(".viber, a.phone").forEach(a => {
   });
 });
 
-/* заявка. Пока FORM = null, открывается Telegram с готовым сообщением.
-   Чтобы заявки падали в таблицу: FORM = { url: ".../formResponse", name: "entry.1", contact: "entry.2", why: "entry.3" } */
-const FORM = null, OWNER = "https://t.me/kiriuhahaha";
+/* заявка: сохраняется в таблицу и CRM (скрипт Google по адресу FORM), даже если человек потом не напишет.
+   Пока FORM пустой или нет связи, открывается Telegram с готовым сообщением. */
+const FORM = "", OWNER = "https://t.me/kiriuhahaha";
 const form = $(".apply");
 if (form) form.addEventListener("submit", async e => {
-  e.preventDefault();
-  const d = Object.fromEntries(new FormData(form)), why = $$("input:checked+span", form).map(x => x.textContent).join(", "), ro = document.documentElement.lang === "ro", done = $(".done"), btn = $("button", form);
+  e.preventDefault(); const btn = $("button", form); if (btn.disabled) return;
+  const d = Object.fromEntries(new FormData(form)), picked = $$("input:checked", form), why = picked.map(x => x.nextElementSibling.textContent).join(", "), ro = document.documentElement.lang === "ro", done = $(".done"), name = btn.textContent;
   const text = `${ro ? "Salut. Vreau să devin rezident Murmuration" : "Привет. Хочу стать резидентом Murmuration"}\n${ro ? "Nume" : "Имя"}: ${d.name}\n${ro ? "Contact" : "Контакт"}: ${d.contact}${why ? `\n${ro ? "Mi-ar prinde bine" : "Не хватает"}: ${why}` : ""}`;
-  const viaTelegram = () => {
-    const url = OWNER + "?text=" + encodeURIComponent(text);
-    done.innerHTML = ro ? "Mesajul e gata în Telegram. Mai rămâne să apeși «Trimite». " : "Сообщение готово в Telegram. Осталось нажать «Отправить». ";
-    const a = Object.assign(document.createElement("a"), { href: url, target: "_blank", rel: "noopener", textContent: ro ? "Deschide Telegram" : "Открыть Telegram" });
-    done.append(a); window.open(url, "_blank", "noopener");
-  };
-  if (FORM) {
-    btn.disabled = true;
-    try {
-      await fetch(FORM.url, { method: "POST", mode: "no-cors", body: new URLSearchParams({ [FORM.name]: d.name, [FORM.contact]: d.contact, [FORM.why]: why }) });
-      done.textContent = ro ? "Am primit. Îți scriem în curând." : "Заявка у нас. Скоро напишем.";
-    } catch (err) { viaTelegram(); }
-    btn.disabled = false;
-  } else viaTelegram();
-  form.hidden = true; done.hidden = false;
+  const full = OWNER + "?text=" + encodeURIComponent(text);
+  const link = (say, label) => { done.textContent = say + " "; done.append(Object.assign(document.createElement("a"), { href: full, target: "_blank", rel: "noopener", textContent: label })); form.hidden = true; done.hidden = false; };
+  if (!FORM) { link(ro ? "Mesajul e gata în Telegram. Mai rămâne să apeși «Trimite»." : "Сообщение готово в Telegram. Осталось нажать «Отправить».", ro ? "Deschide Telegram" : "Открыть Telegram"); window.open(full, "_blank", "noopener"); return; }
+  btn.disabled = true; btn.textContent = ro ? "Se trimite" : "Отправляем";
+  let ok = false; const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
+  try { const r = await fetch(FORM, { method: "POST", body: JSON.stringify({ name: d.name, contact: d.contact, why: picked.map(x => x.value).join(", "), lang: document.documentElement.lang, site: d.site }), signal: stop.signal }); ok = (await r.json()).ok === true; } catch (err) {}
+  clearTimeout(t); btn.disabled = false; btn.textContent = name;
+  if (ok) link(ro ? "Am primit cererea. Îți scriem în curând." : "Заявка у нас. Скоро напишем.", ro ? "Scrie-ne primul în Telegram" : "Написать первым в Telegram");
+  else link(ro ? "Cererea nu s-a salvat. Trimite-o prin Telegram." : "Заявка не сохранилась. Отправь её в Telegram.", ro ? "Deschide Telegram" : "Открыть Telegram");
 });
 
 /* старые ссылки на документы */
