@@ -313,12 +313,16 @@ if (deck) {
     let v = null, t = 0;
     const put = () => { if (v) Object.assign(v.style, { left: img.offsetLeft + "px", top: img.offsetTop + "px", width: img.offsetWidth + "px", height: img.offsetHeight + "px", objectPosition: getComputedStyle(img).objectPosition }); };
     const make = () => { if (v) return; v = document.createElement("video"); v.className = "pv"; v.muted = v.loop = v.playsInline = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true"); v.tabIndex = -1; v.preload = "auto"; v.src = innerWidth < 760 ? "video/dance-m.mp4" : "video/dance.mp4"; img.after(v); put(); };
+    /* ролик уже идёт, когда кадр показывается: под лентами, в прилетевшей карточке или сразу после меню */
+    const start = ms => { clearTimeout(t); t = setTimeout(() => { put(); v.currentTime = 0; v.classList.add("in"); const p = v.play(); if (p) p.catch(() => { if (v.paused) v.classList.remove("in"); }); }, ms); };
     addEventListener("scene", e => {
       clearTimeout(t); const k = scenes.indexOf(s);
       if (e.detail.el !== s) { if (Math.abs(scenes.indexOf(e.detail.el) - k) === 1) t = setTimeout(make, 1400); return; }
-      make(); t = setTimeout(() => { put(); v.currentTime = 0; const p = v.play(); if (p) p.then(() => { if (scenes[at] === s) v.classList.add("in"); }).catch(() => {}); }, root.classList.contains("fx-r") ? 2720 : root.classList.contains("fx-on") ? 1700 : 1300);
+      make(); start(root.classList.contains("fx-m") ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : 0);
     });
-    addEventListener("scene-go", e => { if (v && e.detail.from === s && e.detail.to !== s) { v.pause(); setTimeout(() => v.classList.remove("in"), 180); } });
+    addEventListener("mm-pic", e => { if (e.detail.img === img && v) start(e.detail.at); });
+    /* при уходе ролик идёт, пока его не закрыли */
+    addEventListener("scene-go", e => { if (e.detail.from !== s || e.detail.to === s) return; clearTimeout(t); setTimeout(() => { if (v && scenes[at] !== s) { v.pause(); v.classList.remove("in"); } }, e.detail.dir ? 1250 : 560); });
     addEventListener("resize", () => setTimeout(put, 200)); addEventListener("mm-text", () => setTimeout(put, 60));
   }
 }

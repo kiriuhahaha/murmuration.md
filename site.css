@@ -721,7 +721,7 @@ html:not(.deck) .flip{display:none}
 .trace.rest .pic{object-position:50% 14%}
 @media(min-width:760px){.trace.rest .cols{grid-template-columns:1.2fr .8fr}.trace.rest .pic{width:auto;max-width:100%;height:min(68vh,38vw);max-height:none;aspect-ratio:1;margin-left:auto}}
 @media(min-width:760px) and (max-aspect-ratio:1/1){.trace.rest .cols{grid-template-columns:1fr 1fr}.trace.rest .pic{width:100%;height:auto}}
-.pv{position:absolute;object-fit:cover;border-radius:22px;opacity:0;pointer-events:none}.pv.in{opacity:1;transition:opacity .2s}
+.pv{position:absolute;object-fit:cover;border-radius:22px;opacity:0;pointer-events:none}.pv.in{opacity:1}
 .stick.now{transition:none!important}
 
 /* меню слайдов: три полоски в шапке */

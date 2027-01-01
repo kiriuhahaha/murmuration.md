@@ -138,32 +138,23 @@ const flag = (() => {
 })();
 /* ---------- «Выдохни»: шёлк из лент закрывает экран и собирается в карточку с видео (silk.js) ---------- */
 const silk = (() => {
-  let cv = null, send = null, state = "", hide = 0, still = null, alive = false, turn = 0;
+  let cv = null, send = null, state = "", hide = 0;
   const box = () => ({ w: innerWidth, h: innerHeight, px: Math.min(devicePixelRatio || 1, phone ? 1.5 : 1), n: phone ? 5 : 7 });
   /* где кадр стоит на слайде */
-  const plan = (s, back) => {
-    const b = box(), i = $(".pic", s), r = place(i, s), nw = +i.getAttribute("width"), nh = +i.getAttribute("height"), cs = getComputedStyle(i), [ox, oy] = cs.objectPosition.split(" ").map(v => parseFloat(v) / 100), k = Math.max(r.w / nw, r.h / nh);
-    return Object.assign(b, { back, slot: [r.x, r.y, r.w, r.h], pic: [r.x + (r.w - nw * k) * ox, r.y + (r.h - nh * k) * oy, nw * k, nh * k], rad: parseFloat(cs.borderTopLeftRadius) || 0, land: 1.16, end: back ? 2 : 2.66 });
-  };
+  const plan = (s, back) => { const i = $(".pic", s), r = place(i, s); return Object.assign(box(), { back, slot: [r.x, r.y, r.w, r.h], rad: parseFloat(getComputedStyle(i).borderTopLeftRadius) || 0, land: 1.16, end: back ? 2 : 2.66 }); };
   const prep = () => {
     if (state || lite || P2) return; const s = $(".scene.rest"), i = s && $(".pic", s); if (!i) return; state = "wait";
-    const m = new Image(); m.src = i.currentSrc || i.src; m.decode().then(() => window.createImageBitmap ? createImageBitmap(m) : m).then(pic => {
-      still = pic; const layer = add(document.body, {}, "fx flk"), set = ok => { state = ok ? "ok" : "no"; }, warm = Object.assign(plan(s, 0), { warm: 1 }); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; layer.append(cv);
-      const here = () => { const x = document.createElement("script"); x.src = "silk.js"; x.onerror = () => set(false); x.onload = () => { try { send = MMSilk(cv, pic); if (send) send(warm); } catch (e) { send = null; } set(!!send); }; document.head.append(x); };
+    try {
+      const layer = add(document.body, {}, "fx flk"), set = ok => { state = ok ? "ok" : "no"; }, warm = Object.assign(plan(s, 0), { warm: 1 }); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; layer.append(cv);
+      const here = () => { const x = document.createElement("script"); x.src = "silk.js"; x.onerror = () => set(false); x.onload = () => { try { send = MMSilk(cv); if (send) send(warm); } catch (e) { send = null; } set(!!send); }; document.head.append(x); };
       let w = null, given = false; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("silk.js"); } catch (e) {} if (!w) return here();
       const bad = () => { if (given) return set(false); given = true; w.terminate(); here(); }, t = setTimeout(() => { if (!given) bad(); }, 2500); w.onerror = bad;
-      w.onmessage = e => { const q = e.data; if (q.ready !== undefined) return set(q.ready); if (given) return; clearTimeout(t); if (!q.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); send = x => w.postMessage(x); w.postMessage({ cv: c, pic, m: warm }, [c]); };
+      w.onmessage = e => { const q = e.data; if (q.ready !== undefined) return set(q.ready); if (given) return; clearTimeout(t); if (!q.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); send = x => w.postMessage(x); w.postMessage({ cv: c, m: warm }, [c]); };
       w.postMessage({ ask: 1 });
-    }).catch(() => { state = "no"; });
+    } catch (e) { state = "no"; }
   };
-  const stop = () => { if (state !== "ok") return; clearTimeout(hide); send({ stop: 1 }); cv.style.visibility = "hidden"; if (alive) { alive = false; send({ tex: still }); } };
-  /* назад: ткань подхватывает ровно тот кадр ролика, на котором он остановился */
-  const go = (s, dir) => {
-    const m = plan(s, dir < 0 ? 1 : 0), v = $(".pv.in", s), run = () => { m.t0 = performance.timeOrigin + performance.now() + 16; send(m); }, me = ++turn;
-    cv.style.visibility = "visible"; clearTimeout(hide); hide = setTimeout(stop, m.end * 1000 + 200);
-    if (dir < 0 && v && v.readyState > 1 && window.createImageBitmap) createImageBitmap(v).then(x => { if (me !== turn) return; alive = true; send({ tex: x }); run(); }).catch(run); else run();
-    return dir < 0 ? open(1180, 1420) : open(1130, 1640);
-  };
+  const stop = () => { if (state !== "ok") return; clearTimeout(hide); send({ stop: 1 }); cv.style.visibility = "hidden"; };
+  const go = (s, dir) => { const m = plan(s, dir < 0 ? 1 : 0); m.t0 = performance.timeOrigin + performance.now() + 20; cv.style.visibility = "visible"; send(m); clearTimeout(hide); hide = setTimeout(stop, m.end * 1000 + 160); return dir < 0 ? open(1180, 1420) : open(1130, 1640); };
   return { prep, stop, go, can: () => state === "ok" && !lite };
 })();
 /* если первые переходы идут рывками, дальше обходимся без шлейфа из фото */
@@ -188,7 +179,7 @@ const fly = (s, wait) => {
     d.animate([{ transform: `translate3d(${x0}px,${y0}px,0) rotate(${p[1] * -26}deg) scale(.35)`, opacity: 0 }, { opacity: 1, offset: .04 }, { transform: `translate3d(${x0 * .32}px,${-r.h * .1}px,0) rotate(${p[1] * 8}deg) scale(.8)`, opacity: 1, offset: .42 }, { transform: "none", opacity: 1 }],
       { duration: dur, delay: wait + i * gap, easing: "cubic-bezier(.3,.1,.15,1)", fill: "both" });
   }
-  const end = wait + (n - 1) * gap + dur, host = img.closest(".rise") || img;
+  const end = wait + (n - 1) * gap + dur, host = img.closest(".rise") || img; dispatchEvent(new CustomEvent("mm-pic", { detail: { img, at: end + 40 } }));
   /* карточки убираем только когда настоящее фото уже видно, иначе оно моргнёт */
   const cards = [...back.children];
   host.animate([{ opacity: 0 }, { opacity: 0 }], { duration: end + 30 }).onfinish = () => requestAnimationFrame(() => requestAnimationFrame(() => cards.forEach(x => x.replaceWith())));
