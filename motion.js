@@ -10,7 +10,7 @@ const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [..
 const C = { navy: "#13162c", blue: "#0635FF", lime: "#D9FF0B", white: "#F7F8FF", orange: "#FC6728" };
 const phone = matchMedia("(max-width:759px)").matches, hover = matchMedia("(hover:hover)").matches;
 const OUT = "cubic-bezier(.16,1,.3,1)", IN = "cubic-bezier(.5,0,.9,.5)", BOTH = "cubic-bezier(.7,0,.2,1)";
-const ro = () => root.lang === "ro";
+const tongue = () => ({ ro: 1, en: 2 })[root.lang] || 0;
 const add = (box, css, cls = "") => { const d = document.createElement("div"); d.className = cls; Object.assign(d.style, css); box.append(d); return d; };
 const back = add(document.body, {}, "fx back"), front = add(document.body, {}, "fx front-l");
 [back, front].forEach(x => x.setAttribute("aria-hidden", "true"));
@@ -20,17 +20,17 @@ const later = (f, ms) => timers.push(setTimeout(f, ms));
 /* ---------- между экранами ---------- */
 /* слова идут одной фразой сверху вниз, каждое один раз: новый человек успевает прочитать и понимает, о чём речь */
 const WORDS = {
-  events: [["Уже провели:", "Пробежку", "Пилатес", "Волейбол", "Воркаут"], ["Am făcut deja:", "Alergare", "Pilates", "Volei", "Workout"]],
-  trend: [["Спорт", "вместо", "сигарет", "и алкоголя"], ["Sport", "în loc de", "țigări", "și alcool"]],
-  contact: [["Сделаем", "это", "вместе"], ["Hai să facem", "asta", "împreună"]],
-  join: [["Спорт проще,", "когда ты", "не один"], ["Sportul e mai ușor", "când nu ești", "singur"]]
+  events: [["Уже провели:", "Пробежку", "Пилатес", "Волейбол", "Воркаут"], ["Am făcut deja:", "Alergare", "Pilates", "Volei", "Workout"], ["Already done:", "Running", "Pilates", "Volleyball", "Workout"]],
+  trend: [["Спорт", "вместо", "сигарет", "и алкоголя"], ["Sport", "în loc de", "țigări", "și alcool"], ["Sport", "instead of", "cigarettes", "and alcohol"]],
+  contact: [["Сделаем", "это", "вместе"], ["Hai să facem", "asta", "împreună"], ["Let's do", "this", "together"]],
+  join: [["Спорт проще,", "когда ты", "не один"], ["Sportul e mai ușor", "când nu ești", "singur"], ["Sport is easier", "when you're", "not alone"]]
 };
 const key = s => WORDS[s.id] ? s.id : s.matches(".trend") ? "trend" : "";
 /* здесь слово рассыпается в стаю птиц и собирается в следующее (flock.js) */
 const birds = s => s.matches(".hero + .scene:not(.p2 *)") || s.id === "join" || s.id === "contact";
 const swarm = (from, to, dir) => {
   const s = dir > 0 ? to : from; if (lite || !window.MMFlock || !birds(s)) return 0;
-  const w = key(s), r = MMFlock.go({ from, to, words: w ? WORDS[w][ro() ? 1 : 0] : null, dir, tone: s.dataset.bg });
+  const w = key(s), r = MMFlock.go({ from, to, words: w ? WORDS[w][tongue()] : null, dir, tone: s.dataset.bg });
   if (r) root.style.setProperty("--sw", r.open / 1000 + "s");
   return r ? r.open : 0;
 };
@@ -68,7 +68,7 @@ const header = at => later(() => [$(".top .brand"), ...$$(".top .right")].forEac
 /* --sc: старый слайд закрыт, можно менять. --sw: новый слайд открывается */
 const open = (sc, sw) => { root.style.setProperty("--sc", sc / 1000 + "s"); root.style.setProperty("--sw", sw / 1000 + "s"); return sw; };
 const bands = (type, s, from) => {
-  if (s.id === "events") return rows(WORDS.events[ro() ? 1 : 0]);
+  if (s.id === "events") return rows(WORDS.events[tongue()]);
   /* ленты цвета самого слайда на нём не видно, такие не берём */
   const words = type === "words", n = 5, set = MAIN.filter(c => c !== from.dataset.bg), total = words ? 2300 : phone ? 1180 : 1260, step = words ? 50 : 45; turn++;
   front.style.zIndex = 10;
@@ -76,7 +76,7 @@ const bands = (type, s, from) => {
   if (words) {
     /* за цветными лентами падают синие: на ровном фоне слова легко прочитать */
     for (let i = 0; i < n; i++) fall(i, n, C.blue, { total: total - 110, delay: 110 + i * step, cover: .24, leave: .79 });
-    const text = WORDS[key(s)][ro() ? 1 : 0], m = text.length, pad = phone ? 20 : innerWidth * .07, room = innerHeight * (phone ? .5 : .74) / m; pen.font = '700 100px "Benzin"';
+    const text = WORDS[key(s)][tongue()], m = text.length, pad = phone ? 20 : innerWidth * .07, room = innerHeight * (phone ? .5 : .74) / m; pen.font = '700 100px "Benzin"';
     const wide = Math.max(...text.map(t => pen.measureText(t.toUpperCase()).width)) / 100, px = Math.min(room * .84, (innerWidth - pad * 2) / wide * .97), top = (innerHeight - room * m) / 2;
     text.forEach((w, i) => {
       const t = add(front, { top: top + i * room + "px", height: room + "px", left: pad + "px", color: w.endsWith(":") ? C.white : C.lime, fontSize: px + "px" }, "say-l"); t.textContent = w;
@@ -143,7 +143,7 @@ const silk = (() => {
   /* где фото стоит на слайде и как оно ложится на весь экран */
   const plan = (s, back) => {
     const b = box(), i = $(".pic", s), r = place(i, s), nw = +i.getAttribute("width"), nh = +i.getAttribute("height"), cs = getComputedStyle(i), [ox, oy] = cs.objectPosition.split(" ").map(v => parseFloat(v) / 100), k = Math.max(r.w / nw, r.h / nh), f = Math.max(b.w / nw, b.h / nh);
-    return Object.assign(b, { back, slot: [r.x, r.y, r.w, r.h], pic: [r.x + (r.w - nw * k) * ox, r.y + (r.h - nh * k) * oy, nw * k, nh * k], full: [(b.w - nw * f) * (b.w < b.h ? .28 : .5), (b.h - nh * f) * .3, nw * f, nh * f], rad: parseFloat(cs.borderTopLeftRadius) || 0, land: 1.16, end: back ? 1.75 : 2.15 });
+    return Object.assign(b, { back, slot: [r.x, r.y, r.w, r.h], pic: [r.x + (r.w - nw * k) * ox, r.y + (r.h - nh * k) * oy, nw * k, nh * k], full: [(b.w - nw * f) * (b.w < b.h ? .56 : .5), (b.h - nh * f) * .42, nw * f, nh * f], rad: parseFloat(cs.borderTopLeftRadius) || 0, land: 1.16, end: back ? 1.75 : 2.15 });
   };
   const prep = () => {
     if (state || lite || P2) return; const s = $(".scene.rest"), i = s && $(".pic", s); if (!i) return; state = "wait";
@@ -254,7 +254,7 @@ const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
 const ahead = s => [s.nextElementSibling, s.previousElementSibling].forEach(x => {
   if (!x || !x.matches(".scene")) return;
   idle(() => $$("img", x).forEach(i => { if (i.offsetParent === null) return; i.loading = "eager"; if (i.decode) i.decode().catch(() => {}); }));
-  const deep = x === s.nextElementSibling ? x : s; if (!P2 && $$("main .scene").indexOf(s) > 0) idle(film.prep); if (!P2 && $$("main .scene").indexOf(s) < 4) idle(silk.prep); if (!P2 && $$("main .scene").indexOf(s) > 2) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
+  const deep = x === s.nextElementSibling ? x : s; if (!P2 && $$("main .scene").indexOf(s) > 0) idle(film.prep); if (!P2 && $$("main .scene").indexOf(s) < 4) idle(silk.prep); if (!P2 && $$("main .scene").indexOf(s) > 2) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][tongue()] : null, deep.dataset.bg)); }
 });
 addEventListener("scene-go", e => {
   const { from, to, dir } = e.detail;

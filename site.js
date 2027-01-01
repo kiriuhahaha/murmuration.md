@@ -53,11 +53,11 @@ const openAll = (b) => {
   let at = shots.findIndex(x => x.closest("li").dataset.id === id); if (at < 0) { shots.splice(0, shots.length, first); at = 0; }
   const n = shots.length, o = N("div", "vbox"); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true");
   const arrow = (c, name, d) => { const a = N("button", "vn " + c); a.type = "button"; a.setAttribute("aria-label", name); a.innerHTML = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="${d}"/></svg>`; return a; };
-  const prev = arrow("vp", "Назад / Înapoi", "M12 4 6 10l6 6"), next = arrow("vf", "Дальше / Înainte", "m8 4 6 6-6 6");
+  const prev = arrow("vp", "Назад / Înapoi / Back", "M12 4 6 10l6 6"), next = arrow("vf", "Дальше / Înainte / Next", "m8 4 6 6-6 6");
   const all = shots.map(shot => {
     const play = $("[data-video]", shot), box = shot.cloneNode(true), slide = N("div", "vs"), v = play ? document.createElement("video") : null;
     $$(".play", box).forEach(z => z.remove()); box.classList.remove("shot"); box.classList.add("reel"); $$("img", box).forEach(z => { z.loading = "eager"; });
-    const x = N("button", "vx"), dots = $(".po-h svg", box); x.type = "button"; x.setAttribute("aria-label", "Закрыть / Închide"); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
+    const x = N("button", "vx"), dots = $(".po-h svg", box); x.type = "button"; x.setAttribute("aria-label", "Закрыть / Închide / Close"); x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5 5 19"/></svg>';
     if (dots) dots.replaceWith(x); else box.append(x);
     if (v) {
       /* нажатие ставит на паузу, полоска внизу показывает, сколько прошло */
@@ -129,8 +129,9 @@ addEventListener("keydown", e => {
   if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopImmediatePropagation();
 }, true);
 
-/* ---------- RU / RO ---------- */
-const nodes = $$("[data-ro]"), titles = { ru: document.title, ro: document.documentElement.dataset.titleRo };
+/* ---------- RU / RO / EN ---------- */
+const say = (ru, ro, en) => ({ ro, en })[document.documentElement.lang] || ru;
+const nodes = $$("[data-ro]"), titles = { ru: document.title, ro: document.documentElement.dataset.titleRo, en: document.documentElement.dataset.titleEn };
 nodes.forEach(n => { n.dataset.ru = n.innerHTML; });
 /* сроки: блок с data-until="2027-01-11" в этот день сам исчезает */
 const expire = () => $$("[data-until]").forEach(n => { n.hidden = new Date() >= new Date(n.dataset.until + "T00:00:00"); });
@@ -141,7 +142,7 @@ const left = $("[data-left]"), saleEnd = new Date("2027-01-11T00:00:00");
 const countdown = l => {
   if (!left) return;
   const n = Math.floor((saleEnd - new Date()) / 864e5), ru = { one: ["Остался", "день"], few: ["Осталось", "дня"] }[new Intl.PluralRules("ru").select(n)] || ["Осталось", "дней"];
-  left.textContent = n < 1 ? (l === "ro" ? "Ultima zi" : "Последний день") : l === "ro" ? `Au rămas ${n} zile` : `${ru[0]} ${n} ${ru[1]}`;
+  left.textContent = n < 1 ? { ro: "Ultima zi", en: "Last day" }[l] || "Последний день" : l === "ro" ? `Au rămas ${n} zile` : l === "en" ? `${n} ${n === 1 ? "day" : "days"} left` : `${ru[0]} ${n} ${ru[1]}`;
 };
 countdown("ru");
 
@@ -334,8 +335,8 @@ if (fan && deck) {
   const B = (what, n, name, d, extra = "") => `<button class="act-i${what === "like" ? " like" : ""}" type="button" data-do="${what}" data-n="${n}"${/like|save/.test(what) ? ' aria-pressed="false"' : ""} aria-label="${name}">${I(d)}${extra}</button>`;
   /* data-id: номер карточки для комментариев и ссылок в feed.js, он не зависит от порядка в карусели */
   own.forEach(x => {
-    const n = x.dataset.id, s = $(".shot", x), like = B("like", n, "Нравится / Îmi place", '<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>', "<em>777</em>"),
-      talk = B("talk", n, "Комментарии / Comentarii", '<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>', "<em></em>"), send = B("send", n, "Отправить другу / Trimite unui prieten", '<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>'), save = B("save", n, "Сохранить / Salvează", '<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>');
+    const n = x.dataset.id, s = $(".shot", x), like = B("like", n, "Нравится / Îmi place / Like", '<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>', "<em>777</em>"),
+      talk = B("talk", n, "Комментарии / Comentarii / Comments", '<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>', "<em></em>"), send = B("send", n, "Отправить другу / Trimite unui prieten", '<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>'), save = B("save", n, "Сохранить / Salvează", '<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>');
     if ($(".play", s)) {
       s.insertAdjacentHTML("beforeend", `<div class="ig"><b class="ig-t">Reels</b><span class="ig-r">${like}${talk}${send}${save}</span><span class="ig-b">${ava}<b>murmuration.md</b></span><span class="ig-l"></span></div>`);
     } else {
@@ -531,13 +532,15 @@ if (deck) {
 const setLang = l => {
   root.lang = l; document.title = titles[l];
   nodes.forEach(n => { n.innerHTML = n.dataset[l]; });
-  $$("[data-ph-ro]").forEach(n => { n.dataset.phRu = n.dataset.phRu || n.placeholder; n.placeholder = l === "ro" ? n.dataset.phRo : n.dataset.phRu; });
+  $$("[data-ph-ro]").forEach(n => { n.dataset.phRu = n.dataset.phRu || n.placeholder; n.placeholder = { ro: n.dataset.phRo, en: n.dataset.phEn }[l] || n.dataset.phRu; });
   expire(); countdown(l); split(); letters(); fit(); dispatchEvent(new Event("mm-text"));
   $$(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === l));
 };
 $$(".lang button").forEach(b => b.addEventListener("click", () => { setLang(b.dataset.l); try { localStorage.setItem("mm-lang", b.dataset.l); } catch (e) {} }));
+/* ссылка с ?lang=en или ?lang=ro сразу открывает сайт на этом языке */
 let saved; try { saved = localStorage.getItem("mm-lang"); } catch (e) {}
-if (saved === "ro") setLang("ro"); else { split(); letters(); fit(); }
+const asked = new URLSearchParams(location.search).get("lang"); if (/^(ru|ro|en)$/.test(asked)) { saved = asked; try { localStorage.setItem("mm-lang", asked); } catch (e) {} }
+if (saved === "ro" || saved === "en") setLang(saved); else { split(); letters(); fit(); }
 if (document.fonts) document.fonts.ready.then(fit);
 let fw = innerWidth, fh = innerHeight;
 addEventListener("resize", () => { if (innerWidth !== fw || Math.abs(innerHeight - fh) > 160 && !/INPUT/.test(document.activeElement.tagName)) { fw = innerWidth; fh = innerHeight; fit(); } });
@@ -553,9 +556,9 @@ $$(".viber, a.phone").forEach(a => {
     let ok = false; try { navigator.clipboard.writeText("+37369482459").then(() => { ok = true; }, () => {}); } catch (e) {}
     setTimeout(() => {
       if (document.hidden) return;
-      const ro = document.documentElement.lang === "ro"; hint.hidden = false;
-      hint.textContent = call ? (ok ? (ro ? `Apelul nu a pornit? Numărul ${num} e copiat, sunați de pe telefon.` : `Звонок не начался? Номер ${num} скопирован, позвоните с телефона.`) : (ro ? "Apelul nu a pornit? Sunați de pe telefon." : "Звонок не начался? Позвоните с телефона."))
-        : ok ? (ro ? `Viber nu s-a deschis? Numărul ${num} e copiat, lipiți-l în căutarea Viber.` : `Viber не открылся? Номер ${num} скопирован, вставьте его в поиск Viber.`) : (ro ? `Viber nu s-a deschis? Căutați în Viber numărul ${num}.` : `Viber не открылся? Найдите в Viber номер ${num}.`);
+      hint.hidden = false;
+      hint.textContent = call ? (ok ? say(`Звонок не начался? Номер ${num} скопирован, позвоните с телефона.`, `Apelul nu a pornit? Numărul ${num} e copiat, sunați de pe telefon.`, `The call didn't start? The number ${num} is copied, please call from your phone.`) : say("Звонок не начался? Позвоните с телефона.", "Apelul nu a pornit? Sunați de pe telefon.", "The call didn't start? Please call from your phone."))
+        : ok ? say(`Viber не открылся? Номер ${num} скопирован, вставьте его в поиск Viber.`, `Viber nu s-a deschis? Numărul ${num} e copiat, lipiți-l în căutarea Viber.`, `Viber didn't open? The number ${num} is copied, paste it into Viber search.`) : say(`Viber не открылся? Найдите в Viber номер ${num}.`, `Viber nu s-a deschis? Căutați în Viber numărul ${num}.`, `Viber didn't open? Search for ${num} in Viber.`);
     }, 1400);
   });
 });
@@ -566,17 +569,17 @@ const FORM = "", OWNER = "https://t.me/kiriuhahaha";
 const form = $(".apply");
 if (form) form.addEventListener("submit", async e => {
   e.preventDefault(); const btn = $("button", form); if (btn.disabled) return;
-  const d = Object.fromEntries(new FormData(form)), picked = $$("input:checked", form), why = picked.map(x => x.nextElementSibling.textContent).join(", "), ro = document.documentElement.lang === "ro", done = $(".done"), name = btn.textContent;
-  const text = `${ro ? "Salut. Vreau să devin rezident Murmuration" : "Привет. Хочу стать резидентом Murmuration"}\n${ro ? "Nume" : "Имя"}: ${d.name}\n${ro ? "Contact" : "Контакт"}: ${d.contact}${why ? `\n${ro ? "Mi-ar prinde bine" : "Не хватает"}: ${why}` : ""}`;
+  const d = Object.fromEntries(new FormData(form)), picked = $$("input:checked", form), why = picked.map(x => x.nextElementSibling.textContent).join(", "), done = $(".done"), name = btn.textContent;
+  const text = `${say("Привет. Хочу стать резидентом Murmuration", "Salut. Vreau să devin rezident Murmuration", "Hi. I'd like to become a Murmuration resident")}\n${say("Имя", "Nume", "Name")}: ${d.name}\n${say("Контакт", "Contact", "Contact")}: ${d.contact}${why ? `\n${say("Не хватает", "Mi-ar prinde bine", "What I'm missing")}: ${why}` : ""}`;
   const full = OWNER + "?text=" + encodeURIComponent(text);
   const link = (say, label) => { done.textContent = say + " "; done.append(Object.assign(document.createElement("a"), { href: full, target: "_blank", rel: "noopener", textContent: label })); form.hidden = true; done.hidden = false; };
-  if (!FORM) { link(ro ? "Mesajul e gata în Telegram. Mai rămâne să apeși «Trimite»." : "Сообщение готово в Telegram. Осталось нажать «Отправить».", ro ? "Deschide Telegram" : "Открыть Telegram"); window.open(full, "_blank", "noopener"); return; }
-  btn.disabled = true; btn.textContent = ro ? "Se trimite" : "Отправляем";
+  if (!FORM) { link(say("Сообщение готово в Telegram. Осталось нажать «Отправить».", "Mesajul e gata în Telegram. Mai rămâne să apeși «Trimite».", "Your message is ready in Telegram. Just press “Send”."), say("Открыть Telegram", "Deschide Telegram", "Open Telegram")); window.open(full, "_blank", "noopener"); return; }
+  btn.disabled = true; btn.textContent = say("Отправляем", "Se trimite", "Sending");
   let ok = false; const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
   try { const r = await fetch(FORM, { method: "POST", body: JSON.stringify({ name: d.name, contact: d.contact, why: picked.map(x => x.value).join(", "), lang: document.documentElement.lang, site: d.site }), signal: stop.signal }); ok = (await r.json()).ok === true; } catch (err) {}
   clearTimeout(t); btn.disabled = false; btn.textContent = name;
-  if (ok) link(ro ? "Am primit cererea. Îți scriem în curând." : "Заявка у нас. Скоро напишем.", ro ? "Scrie-ne primul în Telegram" : "Написать первым в Telegram");
-  else link(ro ? "Cererea nu s-a salvat. Trimite-o prin Telegram." : "Заявка не сохранилась. Отправь её в Telegram.", ro ? "Deschide Telegram" : "Открыть Telegram");
+  if (ok) link(say("Заявка у нас. Скоро напишем.", "Am primit cererea. Îți scriem în curând.", "We got your application. We'll write to you soon."), say("Написать первым в Telegram", "Scrie-ne primul în Telegram", "Write to us first on Telegram"));
+  else link(say("Заявка не сохранилась. Отправь её в Telegram.", "Cererea nu s-a salvat. Trimite-o prin Telegram.", "Your application wasn't saved. Send it on Telegram."), say("Открыть Telegram", "Deschide Telegram", "Open Telegram"));
 });
 
 /* старые ссылки на документы */
