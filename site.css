@@ -814,3 +814,12 @@ html:not(.deck) .flip{display:none}
   .deck .fan-s .fan{--w:min(20vw,27vh);margin-bottom:9vh}.fan-s .nav p,.fan-s .nav{font-size:1.1vw}
 }
 @media(min-width:2200px) and (min-height:1100px){.deck .fan-s h2{top:5.4vw;font-size:7.4vw}.deck .one .pick p,.split .tales p,.nums li p,.forms li p,.crowd .say{font-size:1.25vw}.deck .one .pick p{max-width:34em}}
+/* «Выдохни» на телефоне: ролик занимает всё свободное место между текстом и кнопкой, до полного квадратного кадра */
+@media(max-width:759px){
+  .trace.rest .pic{width:100%;height:clamp(150px,100vh - var(--rt,416px),100vw - 40px);height:clamp(150px,100svh - var(--rt,416px),100vw - 40px);margin-top:16px;object-position:50% 20%}
+  .deck .rest.one .cols .stage{margin-top:12px}
+}
+@media(max-width:759px) and (max-height:700px){.trace.rest .pic{--rt:380px;margin-top:12px}.deck .rest.one .cols .stage{margin-top:8px}}
+@media(max-width:759px) and (max-height:600px){.trace.rest .kick{display:none}.trace.rest .pic{--rt:348px}}
+@media(max-width:389px) and (min-height:701px){.trace.rest .pic{--rt:436px}}
+@media(max-width:339px){.trace.rest .pic{--rt:372px}}
