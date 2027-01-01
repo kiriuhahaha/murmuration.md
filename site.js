@@ -264,10 +264,9 @@ if (deck) {
   /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?», «Что есть у резидента», карусель (колесо, палец, клавиши). Вопросы открываются только нажатием */
   const inner = dir => {
     if (performance.now() < busy) return true;
-    const fl = scenes[at].flow; if (dir > 0 && fl && !fl.full()) { fl.step(); busy = performance.now() + 240; return true; }
     const f = scenes[at].turnStep;
     if (!f || !f(dir)) return false;
-    busy = performance.now() + 420; return true;
+    busy = performance.now() + (scenes[at].stepMs || 420); return true;
   };
   /* колесо и тачпад: инерция не перелистывает лишние экраны */
   let lastT = 0, lastD = 0;
@@ -275,32 +274,22 @@ if (deck) {
     if (e.ctrlKey) return;
     const d = e.deltaY, dir = d > 0 ? 1 : -1, t = performance.now(), gap = t - lastT, fresh = gap > 140 || Math.abs(d) > lastD * 1.6;
     lastT = t; lastD = Math.abs(d);
-    /* текст слайда появляется вместе с прокруткой (reveal.js). Пока он не показан весь, следующий слайд ждёт */
-    const fl = scenes[at].flow, feed = d > 0 && fl && !fl.full() && t >= busy;
-    if (feed) fl.push(d * (e.deltaMode === 1 ? 40 : 1));
-    if (!edge(dir)) { if (!feed) busy = Math.max(busy, t + 260); return; }
-    e.preventDefault(); if (feed) { if (fl.full()) busy = t + 260; return; }
+    if (!edge(dir)) { busy = Math.max(busy, t + 260); return; }
+    e.preventDefault();
     if (scenes[at].wheelRing && t >= busy) { if (!scenes[at].wheelRing(d * (e.deltaMode === 1 ? 40 : 1), gap > 160)) go(at + dir); return; }
     if (Math.abs(d) <= 3 || !fresh || t < busy) return;
     if (!inner(dir)) go(at + dir);
   }, { passive: false });
   /* палец */
-  let sy = null, sx = 0, used = false, fy = 0, ft = 0, fv = 0, fed = false;
-  addEventListener("touchstart", e => { used = false; if (e.touches.length > 1) { sy = null; return; } sy = e.touches[0].clientY; sx = e.touches[0].clientX; fy = sy; ft = performance.now(); fv = 0; fed = false; }, { passive: true });
+  let sy = null, sx = 0, used = false;
+  addEventListener("touchstart", e => { used = false; if (e.touches.length > 1) { sy = null; return; } sy = e.touches[0].clientY; sx = e.touches[0].clientX; }, { passive: true });
   addEventListener("touchmove", e => {
     if (sy === null || used || e.touches.length > 1) return;
     const dy = sy - e.touches[0].clientY, dx = sx - e.touches[0].clientX, dir = dy > 0 ? 1 : -1;
-    if (Math.abs(dx) > Math.abs(dy)) return;
-    const fl = scenes[at].flow, n = performance.now(), y = e.touches[0].clientY;
-    if (fl && dir > 0 && n >= busy && (fed || !fl.full())) {
-      const m = fy - y; fv = fv * .6 + m / Math.max(8, n - ft) * .4; fy = y; ft = n; fed = true; if (m > 0) fl.push(m);
-      if (edge(dir)) { if (e.cancelable) e.preventDefault(); return; }
-    }
-    if (!edge(dir) || fed) return;
+    if (Math.abs(dx) > Math.abs(dy) || !edge(dir)) return;
     if (e.cancelable) e.preventDefault();
     if (Math.abs(dy) > 34) { used = true; if (!inner(dir)) go(at + dir); }
   }, { passive: false });
-  addEventListener("touchend", () => { const fl = scenes[at].flow; if (fed && fl && !fl.full() && fv > 0) fl.push(Math.min(fv, 2.5) * 190); if (fed) busy = Math.max(busy, performance.now() + 120); fed = false; }, { passive: true });
   addEventListener("keydown", e => {
     if (/INPUT|TEXTAREA|VIDEO/.test(e.target.tagName) || e.altKey || e.ctrlKey || e.metaKey) return;
     const btn = /BUTTON|A|SUMMARY/.test(e.target.tagName), k = e.key;
@@ -407,8 +396,8 @@ if (deck) {
       if (!fresh) todo.forEach((n, q) => { const to = n <= k ? 1 : 0; run(line[n], [cur[n], to], { duration: 420 + 420 * Math.abs(to - cur[n]), delay: q * 260, easing: "cubic-bezier(.45,.05,.2,1)" }); });
       if (auto) { const back = !fresh && cur[k] > .01 ? 500 : 0; if (back) { run(line[k], [cur[k], 0], { duration: back, easing: "cubic-bezier(.45,.05,.2,1)" }); const f = line[k].film; f.onfinish = () => { if (line[k].film === f) run(line[k], [0, 1], { duration: 5600 - back }); }; } else run(line[k], [0, 1], { duration: 5600 }); }
     };
-    const c = cycle(tales, li, 5600, (k, auto, fresh) => { li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); fill(k, auto, fresh); });
-    /* колёсико и палец листают пункты по одному; пока их не трогали, они идут сами */
+    const c = cycle(tales, li, 0, (k, auto, fresh) => { li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); fill(k, auto, fresh); });
+    /* пункты листает только человек: колёсико, палец, стрелки */
     tales.closest(".scene").turnStep = c.next;
     const step = c.turn, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
     b.forEach((x, n) => x.addEventListener("click", () => c.pick(n)));
@@ -479,7 +468,7 @@ if (fan && deck) {
     li[f].classList.add("front"); shown = f;
     tabs.forEach((x, n) => x.forEach(b => { b.tabIndex = n === f ? 0 : -1; }));
     cap.innerHTML = $(".cap", own[f % own.length]).innerHTML;
-    const d = was > pos ? -1 : 1; paint(d);
+    const d = was > pos ? -1 : 1; paint(d); if (!away && rolling) dispatchEvent(new CustomEvent("mm-beat", { detail: { name: "card", dir: d } }));
     if (cap.animate && !away) cap.animate([{ transform: `translate3d(${d * 60}px,0,0)`, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, easing: "cubic-bezier(.16,1,.3,1)" });
   };
   const tick = now => {

@@ -1,55 +1,52 @@
-/* Мягкие звуки к движению: воздух при смене слайда, тихие ноты, когда раскрываются плитки и кнопки, лёгкое касание под слова.
-   Включаются только по кнопке с динамиком, выбор запоминается. Звуки рождаются в браузере, скачивать нечего. */
+/* Звуки к движению. Это нарезки настоящих записей (папка snd/, источники в snd/README.md): ткань, бумага, дерево, мяч, крылья.
+   Включаются только по кнопке с динамиком, выбор запоминается. Файлы скачиваются, только когда звук включили. */
 (() => {
 "use strict";
-const root = document.documentElement; if (!root.classList.contains("deck") || !(window.AudioContext || window.webkitAudioContext)) return;
+const root = document.documentElement, AC = window.AudioContext || window.webkitAudioContext; if (!root.classList.contains("deck") || !AC) return;
 const $ = s => document.querySelector(s);
-let on = false, A = null, out = null, air = null, lastWord = 0, step = 0;
+/* на одно движение несколько записей по очереди, чтобы звук не повторялся */
+const SET = { lenta: ["lenta1", "lenta2", "lenta3"], list: ["list1", "list2", "list3"], plitka: ["plitka1", "plitka2", "plitka3"], krylya: ["krylya"], foto: ["foto"], razrez: ["razrez"], myach: ["myach"] };
+let on = false, A = null, out = null, load = null, live = [], step = 0, job = 0; const buf = {}, turn = {};
 try { on = localStorage.getItem("mm-snd") === "1"; } catch (e) {}
-/* общий выход: мягкий верх и небольшой зал */
-const build = (C = window.AudioContext || window.webkitAudioContext, ctx = null) => {
-  A = ctx || new C(); const R = A.sampleRate;
-  out = A.createGain(); out.gain.value = .8; const soft = A.createBiquadFilter(); soft.type = "lowpass"; soft.frequency.value = 5200; out.connect(soft);
-  const hall = A.createConvolver(), ir = A.createBuffer(2, R * 1.1, R); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let p = 0; for (let i = 0; i < d.length; i++) { const t = i / d.length; p += ((Math.random() * 2 - 1) - p) * (.5 - .4 * t); d[i] = p * Math.pow(1 - t, 3.2); } } hall.buffer = ir;
-  const wet = A.createGain(); wet.gain.value = .32; soft.connect(A.destination); soft.connect(hall); hall.connect(wet); wet.connect(A.destination);
-  /* розовый шум: как воздух, без шипения */
-  air = A.createBuffer(1, R * 3, R); const d = air.getChannelData(0); let a = 0, b = 0, c = 0; for (let i = 0; i < d.length; i++) { const w = Math.random() * 2 - 1; a = .997 * a + .03 * w; b = .963 * b + .08 * w; c = .57 * c + .3 * w; d[i] = (a + b + c) * .5; }
+const build = () => { A = new AC(); out = A.createGain(); out.gain.value = .9; out.connect(A.destination); };
+const fetchAll = () => load || (load = Promise.all([...new Set(Object.values(SET).flat())].map(n => fetch("snd/" + n + ".wav").then(r => r.ok ? r.arrayBuffer() : Promise.reject()).then(b => new Promise((ok, no) => A.decodeAudioData(b, ok, no))).then(b => { buf[n] = b; }).catch(() => {}))));
+const play = (name, at = 0, loud = 1, rate = 1) => {
+  const k = turn[name] = ((turn[name] ?? -1) + 1) % SET[name].length, b = buf[SET[name][k]]; if (!b) return;
+  const s = A.createBufferSource(), g = A.createGain(); s.buffer = b; s.playbackRate.value = rate * (.97 + Math.random() * .06); g.gain.value = loud;
+  s.connect(g); g.connect(out); s.start(A.currentTime + Math.max(0, at)); const x = { s, g }; live.push(x); s.onended = () => { live = live.filter(y => y !== x); };
 };
-const whoosh = (len, at, loud, hi) => {
-  const t = A.currentTime + at, s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(), p = A.createStereoPanner ? A.createStereoPanner() : A.createGain();
-  s.buffer = air; s.loop = true; f.type = "bandpass"; f.Q.value = .9; f.frequency.setValueAtTime(190, t); f.frequency.exponentialRampToValueAtTime(hi, t + len * .45); f.frequency.exponentialRampToValueAtTime(240, t + len);
-  g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(loud, t + len * .42); g.gain.exponentialRampToValueAtTime(.0001, t + len);
-  if (p.pan) { p.pan.setValueAtTime(-.35, t); p.pan.linearRampToValueAtTime(.35, t + len); }
-  s.connect(f); f.connect(g); g.connect(p); p.connect(out); s.start(t, Math.random()); s.stop(t + len + .05);
-};
-const note = (hz, at, loud, len) => {
-  const t = A.currentTime + at; [[1, 1], [2, .22], [3.01, .06]].forEach(([k, v]) => { const o = A.createOscillator(), g = A.createGain(); o.type = "sine"; o.frequency.value = hz * k; g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(loud * v, t + .007); g.gain.exponentialRampToValueAtTime(.0001, t + len / k); o.connect(g); g.connect(out); o.start(t); o.stop(t + len + .05); });
-};
-const thump = at => { const t = A.currentTime + at, o = A.createOscillator(), g = A.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(52, t + .16); g.gain.setValueAtTime(.0001, t); g.gain.exponentialRampToValueAtTime(.2, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .26); o.connect(g); g.connect(out); o.start(t); o.stop(t + .3); };
-const SCALE = [293.66, 369.99, 440, 493.88, 587.33, 739.99, 880];
-const ready = () => on && A && A.state === "running" && !document.hidden && !document.querySelector(".vbox");
+/* листнули дальше: то, что ещё не отзвучало, быстро и мягко гаснет */
+const hush = () => { const t = A.currentTime; live.forEach(({ s, g }) => { g.gain.setTargetAtTime(0, t, .035); try { s.stop(t + .2); } catch (e) {} }); };
+const ready = () => on && A && A.state === "running" && !document.hidden && !$(".vbox");
+const sec = k => parseFloat(root.style.getPropertyValue(k)) || 0;
 addEventListener("scene", e => {
-  step = 0; if (!ready() || !e.detail.dir) return;
-  const sw = root.classList.contains("fx-on") ? parseFloat(root.style.getPropertyValue("--sw")) || .5 : .35;
-  whoosh(Math.max(.7, sw + .25), 0, .75, e.detail.far ? 1700 : 1250); thump(Math.max(.1, sw - .12)); note(SCALE[0], sw, .07, .9); note(SCALE[2], sw + .07, .05, .9);
+  step = 0; if (!ready() || !e.detail.dir) return; hush();
+  const { dir, far, el } = e.detail, has = c => root.classList.contains(c), r = dir < 0 ? .93 : 1, sw = has("fx-on") ? sec("--sw") || .6 : .3;
+  if (has("fx-s")) { play("krylya", .05, .9, r); play("krylya", .75, .6, r * .88); }
+  else if (!has("fx-m")) play("lenta", 0, .7, r);
+  else {
+    const sc = sec("--sc") || sw * .7;
+    play("lenta", sc - .5, .9, r); play("lenta", sw - .12, .6, r * .9);
+    if (far) { play("list", .62, .5, r); play("list", .86, .6, r * 1.05); play("plitka", 1.78, .7); }
+  }
+  /* «100%» разрезают, как лист бумаги, и на место встаёт «−50%» */
+  if (el.id === "sale") { play("razrez", sw + .66, 1); play("myach", sw + 1.36, .8); }
 });
 addEventListener("mm-beat", e => {
-  if (!ready()) return;
-  if (e.detail.name === "block") note(SCALE[step++ % SCALE.length], 0, .085, .55);
-  else { const t = performance.now(); if (t - lastWord < 70) return; lastWord = t; note(SCALE[4 + (e.detail.n >> 2) % 3], 0, .012, .12); }
+  if (!ready()) return; const n = e.detail.name;
+  if (n === "swap") play("list", .03, 1, e.detail.dir < 0 ? .92 : 1); else if (n === "card") play("list", 0, .6, .9); else play("plitka", .1, .9, 1 + Math.min(step++, 4) * .045);
 });
-addEventListener("mm-photo", () => { if (ready()) { whoosh(.55, 0, .32, 900); note(SCALE[step++ % SCALE.length], .2, .06, .6); } });
+addEventListener("mm-photo", () => { if (ready()) play("foto", 0, .9); });
 
 /* кнопка: на компьютере в шапке, на телефоне в меню */
 const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.500v5h3.600L12.500 19V5L7.600 9.500Z"/><path class="wv" d="M15.500 9a4.200 4.200 0 0 1 0 6M18 6.500a7.800 7.800 0 0 1 0 11"/><path class="no" d="m16 9.500 5 5m0-5-5 5"/></svg>';
 const TXT = { ru: ["Включить звук", "Выключить звук"], ro: ["Pornește sunetul", "Oprește sunetul"], en: ["Turn sound on", "Turn sound off"] };
 const mk = cls => { const b = document.createElement("button"); b.type = "button"; b.className = "snd " + cls; b.innerHTML = ICON + "<span></span>"; b.addEventListener("click", () => set(!on)); return b; };
 const all = [mk("right"), mk("in")], show = () => all.forEach(b => { const t = (TXT[root.lang] || TXT.ru)[on ? 1 : 0]; b.setAttribute("aria-pressed", on); b.setAttribute("aria-label", t); b.lastChild.textContent = t; });
-const wake = () => { if (!on) return; if (!A) build(); if (A.state !== "running") A.resume(); };
-const set = v => { on = v; try { localStorage.setItem("mm-snd", v ? "1" : "0"); } catch (e) {} show(); if (v) { wake(); const hi = () => { note(SCALE[0], .03, .09, .8); note(SCALE[2], .13, .08, .8); note(SCALE[4], .23, .08, 1); }; A.state === "running" ? hi() : A.resume().then(hi); } else if (A) A.suspend(); };
+const wake = () => { if (!on) return; if (!A) build(); fetchAll(); if (A.state !== "running") A.resume(); };
+const set = v => { on = v; try { localStorage.setItem("mm-snd", v ? "1" : "0"); } catch (e) {} show(); clearTimeout(job); if (v) { wake(); Promise.all([A.resume(), fetchAll()]).then(() => { if (ready()) { play("list", 0, 1); play("plitka", .16, .9); } }); } else if (A) { hush(); job = setTimeout(() => { if (!on) A.suspend(); }, 260); } };
 $(".burger").before(all[0]); const m = $(".menu .mlnk"); if (m) m.before(all[1]);
 show(); addEventListener("mm-text", show);
 /* браузер разрешает звук только после первого нажатия */
 ["pointerdown", "keydown", "touchend"].forEach(k => addEventListener(k, wake, { passive: true }));
-window.MMSound = { test: (ctx, f) => { const a = [A, out, air]; build(null, ctx); f({ whoosh, note, thump, SCALE }); [A, out, air] = a; } };
 })();

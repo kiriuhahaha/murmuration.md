@@ -254,7 +254,7 @@ const slam = (s, wait) => {
 };
 
 /* ---------- плитки ---------- */
-const flip = (s, wait) => s.flow ? 0 : $$(".tiles li, .steps li", s).forEach((x, i) => x.animate(
+const flip = (s, wait) => s.blocks ? 0 : $$(".tiles li, .steps li", s).forEach((x, i) => x.animate(
   [{ transform: "perspective(700px) rotateX(-95deg) translateY(30px)", opacity: 0 }, { transform: "perspective(700px) rotateX(16deg)", opacity: 1, offset: .6 }, { transform: "perspective(700px) rotateX(-5deg)", offset: .82 }, { transform: "none", opacity: 1 }],
   { duration: 820, delay: wait + 260 + i * 95, easing: "ease-out", fill: "backwards" }));
 

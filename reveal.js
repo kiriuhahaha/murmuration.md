@@ -1,80 +1,90 @@
-/* Текст не стоит на экране весь сразу: он появляется вместе с прокруткой.
-   Сначала буквами проявляется заголовок и первая фраза, дальше колёсико или палец ведут текст слово за словом, плитки и кнопки раскрываются по очереди.
-   Если человек не листает, через несколько секунд текст спокойно дописывается сам. Если файл не загрузился, сайт работает как раньше. */
+/* Участники: текст идёт блоками, и ведёт его только прокрутка. Одно движение колёсика или пальца = один блок целиком.
+   «Знакомо?», «Выдохни», «Каждый оставляет свой след», вопросы: прочитанный блок уходит, на его место в центре приходит следующий.
+   «Кто такой резидент» и «−50%»: блоки добавляются и остаются. Назад всё то же самое в обратную сторону.
+   Сам по себе текст не появляется. Если файл не загрузился, сайт работает как обычный. */
 (() => {
 "use strict";
 const root = document.documentElement;
 if (!root.classList.contains("deck")) return;
 const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-const scenes = $$("main .scene").filter(s => !s.matches(".hero, .join, .contact"));
-const BLOCK = ".tiles li,.steps li,.nums li,.ticks li,.forms li,.choice li,.pick li,.btn,.now,details,.bars,.left", SOFT = ".ticks li,.pick li,.now,details,.bars,.left";
-const SKIP = ".pick p,details p,.tales,.nav,.fan,svg,button,img,picture,canvas,.left";
-const phone = matchMedia("(max-width:759px)").matches;
-const say = (name, d) => dispatchEvent(new CustomEvent("mm-beat", { detail: { name, n: d } }));
 
 /* слова. Кусок, прижатый к соседнему тегу без пробела (знак препинания), остаётся обычной строкой, чтобы не уехать на новую */
-const words = (el, cls, out) => {
-  const all = []; const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (w.nextNode()) all.push(w.currentNode);
+const words = (el, k) => {
+  const all = [], w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); while (w.nextNode()) all.push(w.currentNode);
   all.forEach(t => {
-    if (!t.data.trim() || t.parentNode.closest(".q,.k1," + (cls === "q" ? SKIP : "svg,.ppl"))) return;
-    /* подпись кнопки не делится: внутри кнопки пробелы между кусками пропадают */
-    const f = document.createDocumentFragment(), parts = t.parentNode.closest(".btn") ? [t.data.trim()] : t.data.split(/([ \n\t]+)/).filter(x => x !== "");
+    if (!t.data.trim() || t.parentNode.closest("svg,.ppl,.btn")) return;
+    if (t.parentNode.matches(".k1")) { t.parentNode.style.setProperty("--k", k++); return; }
+    const f = document.createDocumentFragment(), parts = t.data.split(/([ \n\t]+)/).filter(x => x !== ""), before = (t.parentNode !== el && !t.previousSibling ? t.parentNode.previousSibling : t.previousSibling) || {}, after = (t.parentNode !== el && !t.nextSibling ? t.parentNode.nextSibling : t.nextSibling) || {};
     parts.forEach((x, i) => {
       if (!x.trim()) return f.append(" ");
-      const s = document.createElement("span"); s.className = cls; s.textContent = x;
-      const glued = (i === 0 && t.previousSibling && t.previousSibling.nodeName !== "BR") || (i === parts.length - 1 && t.nextSibling && t.nextSibling.nodeName !== "BR") || (i === 0 && !t.previousSibling && t.parentNode !== el && /\S$/.test((t.parentNode.previousSibling || {}).textContent || "")) || (i === parts.length - 1 && !t.nextSibling && t.parentNode !== el && /^\S/.test((t.parentNode.nextSibling || {}).textContent || ""));
-      if (glued) s.classList.add("fl"); f.append(s); if (out) out.push(s);
+      const s = document.createElement("span"); s.className = "k1"; s.textContent = x; s.style.setProperty("--k", k++);
+      if ((i === 0 && /\S$/.test(before.textContent || "")) || (i === parts.length - 1 && /^\S/.test(after.textContent || ""))) s.classList.add("fl");
+      f.append(s);
     });
     t.replaceWith(f);
   });
+  $$(".ppl>*", el).forEach(x => { x.classList.add("k0"); x.style.setProperty("--k", k++); });
+  return k;
 };
-const prepare = s => {
-  const h = $("h2", s); s.classList.add("rv");
-  if (h && !$("[data-fit]", h) && !$(".lc", h)) { let l = 0; $$(".w>span", h).forEach(x => { const t = x.textContent; x.textContent = ""; [...t].forEach(c => { if (c === " " || c === "\u00a0") return x.append(c); const e = document.createElement("span"); e.className = "lc"; e.textContent = c; e.style.setProperty("--l", l++); x.append(e); }); }); }
-  if (h && h.matches(".rise")) h.classList.add("rc");
-  $$(".pick p,.tales li,details p", s).forEach(p => { const o = []; words(p, "k1", o); $$(".ppl>*", p).forEach(x => { x.classList.add("k0"); o.push(x); }); if (o.length) o.forEach((x, i) => x.style.setProperty("--k", i)); });
-  const list = []; let first = 0;
-  $$(".rise", s).filter(r => !r.matches("img,picture,svg,h2,.nav,.foot,.tales")).forEach(r => {
-    r.classList.add("rc"); words(r, "q");
-    const own = [...(r.matches(BLOCK) ? [r] : []), ...$$(BLOCK + ",.q", r)].filter(x => x.matches(".q") || x === r || !x.parentNode.closest("button"));
-    own.forEach((x, i) => { if (!x.matches(".q")) { x.classList.add("u"); if (x.matches(SOFT)) x.classList.add("soft"); x.style.setProperty("--r", (list.length + i) % 2 ? "5deg" : "-5deg"); } });
-    if (!first) { const li = own.filter(x => x.matches("li,details")); first = li.length > 1 ? own.indexOf(li[1]) : own.length; }
-    /* длинная первая фраза сама показывает только первое предложение */
-    if (!list.length && first > 12) { const e = own.findIndex((x, i) => i < first - 1 && i > 2 && /[.!?]$/.test(x.textContent)); if (e > 0) first = e + 1; }
-    list.push(...own);
-  });
-  /* там, где прокрутка уже листает пункты, остальное появляется само */
-  return { list, first: s.turnStep ? list.length : first };
+const title = s => {
+  const h = $("h2", s); if (!h || $("[data-fit]", h) || $(".lc", h)) return; let l = 0;
+  $$(".w>span", h).forEach(x => { const t = x.textContent; x.textContent = ""; [...t].forEach(c => { if (c === " " || c === "\u00a0") return x.append(c); const e = document.createElement("span"); e.className = "lc"; e.textContent = c; e.style.setProperty("--l", l++); x.append(e); }); });
 };
+const box = (before, list) => { const d = document.createElement("div"); d.className = "stage"; before.before(d); d.append(...list); return d; };
 
-scenes.forEach(s => {
-  let { list, first } = prepare(s), goal = 0, cur = 0, raf = 0, last = 0, t1 = 0, t2 = 0, lit = 0;
-  const on = () => s.classList.contains("on");
-  const light = n => { n = Math.min(list.length, Math.floor(n + 1e-6)); for (; lit < n; lit++) { const x = list[lit]; x.classList.add("i"); if (x.matches(".u")) say("block", lit); else if (!(lit % 4)) say("word", lit); } };
-  const tick = t => {
-    const dt = Math.min(.05, (t - last) / 1000 || .016); last = t;
-    cur = Math.min(goal, cur + Math.max(26, (goal - cur) * 5) * dt); light(cur);
-    raf = cur < goal && on() ? requestAnimationFrame(tick) : 0;
+/* какие блоки у слайда. Функция вызывается и после смены языка */
+const PLAN = [
+  [".scene:has(.pick)", true, s => { const p = $(".pick", s), l = $(".lead", s); if (!$(".stage", s)) box(l, [l, p]); $$("button", p).forEach(b => { b.tabIndex = -1; }); return [[l], ...[...p.children].map(x => [x])]; }],
+  [".rest", true, s => { const t = $$(".say", s); if (!$(".stage", s)) box(t[0], t); return t.map(x => [x]); }],
+  [".trace:not(.rest)", true, s => {
+    const p = $(".say", s); p.classList.add("stage");
+    if (!$(".sent", p)) { const t = p.textContent.replace(/[ \n\t]+/g, " ").trim().match(/[^.!?]+[.!?]+/g) || [p.textContent]; p.textContent = ""; t.forEach(x => { const e = document.createElement("span"); e.className = "sent"; e.textContent = x.trim(); p.append(e); }); }
+    return $$(".sent", p).map(x => [x]);
+  }],
+  [".faq", true, s => { const q = $(".q", s); q.classList.add("stage"); return $$("details", q).map(d => { d.removeAttribute("name"); d.open = true; const m = $("summary", d); m.tabIndex = -1; m.onclick = e => e.preventDefault(); return [d]; }); }],
+  [".who", false, s => { const t = $$(".tiles li", s); return [[$(".say", s)], [$(".gets", s), t[0]], ...t.slice(1).map(x => [x]), [$(".term", s), $(".btn", s)]]; }],
+  [".sale", false, s => [[$(".first", s)], ...$$(".steps li", s).map(x => [x]), [$(".buyrow", s)]]]
+];
+
+const timing = () => root.classList.contains("fx-on") ? parseFloat(root.style.getPropertyValue("--sw")) || .3 : .3;
+const quiet = s => s.classList.toggle("nol", root.classList.contains("fx-s") || root.classList.contains("fx-j"));
+
+PLAN.forEach(([sel, swap, make]) => {
+  const s = $(sel); if (!s) return;
+  let list = [], at = 0;
+  const prepare = () => {
+    title(s); list = make(s);
+    list.forEach((g, n) => { let k = 0; g.forEach(x => { x.classList.add("b"); x.classList.remove("rise"); k = words(x, k); x.style.setProperty("--r", n % 2 ? "4deg" : "-4deg"); }); });
+    $$(".rise", s).filter(r => $(".b", r)).forEach(r => r.classList.remove("rise"));
   };
-  const aim = n => { goal = Math.max(goal, Math.min(list.length, n)); if (!raf && cur < goal) { last = performance.now(); raf = requestAnimationFrame(tick); } };
-  /* долго не листает: остаток дописывается сам, спокойно */
-  const idle = ms => { clearTimeout(t2); t2 = setTimeout(function f() { if (!on() || goal >= list.length) return; aim(goal + 1); t2 = setTimeout(f, 85); }, ms); };
-  const reset = () => { clearTimeout(t1); clearTimeout(t2); cancelAnimationFrame(raf); raf = 0; goal = cur = lit = 0; s.classList.add("rv0"); list.forEach(x => x.classList.remove("i")); };
-  const all = () => { cancelAnimationFrame(raf); raf = 0; clearTimeout(t1); clearTimeout(t2); goal = cur = lit = list.length; s.classList.add("rv0"); list.forEach(x => x.classList.add("i")); };
-  const room = () => phone ? innerHeight * .32 : 270;   /* сколько прокрутки нужно на весь текст слайда */
-  const push = px => { if (px <= 0) return; clearTimeout(t1); aim(Math.max(goal, Math.min(first, list.length)) + px / room() * Math.max(1, list.length - first)); idle(3200); };
-  s.flow = { full: () => goal >= list.length - .01, push, step: () => push(room() * .5) };
-  const enter = (dir, far) => {
-    const fx = root.classList, sw = fx.contains("fx-on") ? parseFloat(root.style.getPropertyValue("--sw")) || .3 : dir ? .3 : .15;
-    s.style.setProperty("--t0", sw + "s"); s.style.setProperty("--t1", sw + .15 + "s"); s.classList.toggle("nol", fx.contains("fx-s") || fx.contains("fx-j"));
-    if (dir < 0 && !far) return all();   /* назад: слайд уже прочитан, он стоит целиком */
-    reset(); s.getBoundingClientRect(); s.classList.remove("rv0");
-    t1 = setTimeout(() => { s.style.removeProperty("--t1"); aim(first); idle(3600); }, sw * 1000 + (s.classList.contains("nol") ? 120 : 380));
+  prepare(); s.blocks = true; s.classList.add("rv", swap ? "one" : "sum"); s.stepMs = swap ? 620 : 420;
+  const paint = k => { at = k; list.forEach((g, n) => g.forEach(x => { const on = swap ? n === k : n <= k; x.classList.toggle("was", !on && x.classList.contains("on")); x.classList.toggle("on", on); })); };
+  /* шаг внутри слайда: вперёд и назад одинаково */
+  s.turnStep = d => {
+    const k = at + d; if (k < 0 || k >= list.length || (!swap && d < 0)) return false;
+    s.style.setProperty("--bd", d); s.style.setProperty("--t1", swap ? ".2s" : ".06s"); paint(k);
+    dispatchEvent(new CustomEvent("mm-beat", { detail: { name: swap ? "swap" : "tile", dir: d, n: k, el: list[k][list[k].length - 1] } })); return true;
   };
-  addEventListener("scene", e => { if (e.detail.el === s) enter(e.detail.dir, e.detail.far); else { clearTimeout(t1); clearTimeout(t2); } });
-  /* клавиатура дошла до скрытой кнопки: показываем всё */
-  s.addEventListener("focusin", e => { if (e.target.closest(".u:not(.i)")) { clearTimeout(t1); aim(list.length); } });
-  addEventListener("mm-text", () => { const was = on(); ({ list, first } = prepare(s)); if (was) all(); else reset(); });
-  if (on()) enter(0, false); else reset();
+  addEventListener("scene", e => {
+    if (e.detail.el !== s) return;
+    const { dir, far } = e.detail, back = dir < 0 && !far, sw = dir ? timing() : .15;
+    s.classList.add("rv0"); list.forEach(g => g.forEach(x => x.classList.remove("on", "was"))); s.getBoundingClientRect(); s.classList.remove("rv0");
+    s.style.setProperty("--bd", back ? -1 : 1); s.style.setProperty("--t0", sw + "s"); s.style.setProperty("--t1", sw + .22 + "s"); quiet(s);
+    paint(back ? list.length - 1 : 0);
+  });
+  addEventListener("mm-text", prepare);
+  if (s.classList.contains("on")) paint(0);
+});
+
+/* у остальных слайдов: буквы заголовка, у «Что есть у резидента» ещё и слова открытого пункта */
+$$("main .scene").filter(s => !s.blocks && !s.matches(".hero, .join")).forEach(s => {
+  const prepare = () => { title(s); $$(".tales li", s).forEach(li => words(li, 0)); };
+  prepare(); s.classList.add("rv"); addEventListener("mm-text", prepare);
+  let t = 0;
+  addEventListener("scene", e => {
+    clearTimeout(t); if (e.detail.el !== s) return; const sw = timing();
+    s.style.setProperty("--bd", e.detail.dir < 0 && !e.detail.far ? -1 : 1); s.style.setProperty("--t0", sw + "s"); s.style.setProperty("--t1", sw + .2 + "s"); quiet(s);
+    t = setTimeout(() => s.style.setProperty("--t1", ".15s"), sw * 1000 + 1500);
+  });
 });
 })();
