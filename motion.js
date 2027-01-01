@@ -37,7 +37,7 @@ const swarm = (from, to, dir) => {
 const kind = (from, to, dir) => {
   const s = dir > 0 ? to : from; if (P2) return key(s) ? "words" : "cols";   /* назад играет тот же самый переход */
   if (hover && (dir > 0 ? from : to).matches(".hero")) return "";   /* на компьютере здесь пролёт сквозь букву «О» */
-  return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : lite ? "cols" : s.matches(".who") ? "sign" : s.matches(".trace") && flag.can() ? "flag" : "cols";
+  return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : lite ? "cols" : s.matches(".who") && film.can() ? "sign" : s.matches(".trace") && flag.can() ? "flag" : "cols";
 };
 /* ленты только трёх главных цветов. Вертикальные (кроме «Уже провели») и всегда падают сверху вниз, вперёд и назад одинаково:
    закрыли старый кадр, ушли вниз, и за ними сверху вниз открылся новый */
@@ -87,50 +87,33 @@ const bands = (type, s, from) => {
   later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 160);
   return open(words ? 860 : phone ? 680 : 710, words ? 1960 : phone ? 880 : 940);
 };
-/* ---------- знак: рисуется на холсте, чтобы края были чёткими при любом размере ---------- */
-const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), part = (t, a, b) => clamp((t - a) / (b - a));
-const smooth = t => t * t * (3 - 2 * t);
-/* точка внутри знака, вокруг которой он растёт: самое широкое место, чтобы цвет закрыл весь экран */
-let sign = null;
-const mark = () => {
-  if (sign) return sign; const svg = $(".brand svg"), p = new Path2D($("path", svg).getAttribute("d")), [, , w, h] = svg.getAttribute("viewBox").split(" ").map(Number), c = document.createElement("canvas").getContext("2d");
-  let best = { r: 0 }; const inside = (x, y) => c.isPointInPath(p, x, y, "evenodd");
-  for (let y = 10; y < h; y += 14) for (let x = 10; x < w; x += 14) { if (!inside(x, y)) continue; let r = 6; while (r < 200 && [...Array(16)].every((_, k) => inside(x + Math.cos(k * .3927) * r, y + Math.sin(k * .3927) * r))) r += 6; if (r > best.r) best = { x, y, r }; }
-  return sign = { p, w, h, x: best.x, y: best.y, r: best.r - 6 };
-};
-const scenes2d = {
-  /* «Кто такой резидент»: наш знак взмывает в центре, заполняет экран цветом, и новый слайд открывается сквозь него */
-  sign: (c, W, H) => {
-    const m = mark(), s0 = Math.min(W * .62, H * .6, 460) / m.w, full = Math.hypot(W, H) / 2 / m.r * 1.06;
-    /* q: 0 = знак целиком по центру, 1 = закрыл экран. Растёт как наезд камеры */
-    const put = (q, color, turn, k = 1) => {
-      const s = s0 * Math.pow(full / s0, q) * k; if (s <= .001) return; const e = smooth(clamp(q * 1.6));
-      c.save(); c.translate(W / 2, H / 2); c.rotate(turn); c.scale(s, s); c.translate(-(m.w / 2 + (m.x - m.w / 2) * e), -(m.h / 2 + (m.y - m.h / 2) * e)); c.fillStyle = color; c.fill(m.p, "evenodd"); c.restore();
-    };
-    const zoom = (t, a, b) => { const x = part(t, a, b); return x * x * (1.6 - .6 * x); };
-    return { cover: 1000, open: 1230, end: 2000, draw: t => {
-      if (t < 1000) { const a = -.35 * (1 - smooth(part(t, 0, 620))); put(zoom(t, 380, 960), C.orange, a, smooth(part(t, 40, 480)) * 1.1); put(zoom(t, 420, 1000), C.lime, a, smooth(part(t, 0, 440))); return; }
-      c.fillStyle = C.lime; c.fillRect(0, 0, W, H);
-      const o = zoom(t, 1000, 1880), h = zoom(t, 1120, 2000); if (o > 0) put(o, C.orange, 0, smooth(part(t, 1000, 1340)));
-      if (h > 0) { c.globalCompositeOperation = "destination-out"; put(h, "#000", 0, smooth(part(t, 1120, 1460))); c.globalCompositeOperation = "source-over"; }
-    } };
-  }
-};
-const film = name => {
-  const W = innerWidth, H = innerHeight, k = Math.min(devicePixelRatio || 1, phone ? 1.5 : 1), cv = document.createElement("canvas"), c = cv.getContext("2d");
-  cv.width = Math.round(W * k); cv.height = Math.round(H * k); cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%"; c.scale(k, k); front.append(cv); front.style.zIndex = 10;
-  const f = scenes2d[name](c, W, H); let t0 = 0;
-  const step = now => { if (!cv.isConnected) return; if (!t0) t0 = now; const t = now - t0; if (t >= f.end) { cv.remove(); front.style.zIndex = ""; return; } c.clearRect(0, 0, W, H); f.draw(t); requestAnimationFrame(step); };
-  requestAnimationFrame(step);
-  return open(f.cover + 30, f.open);
-};
-/* ---------- «Каждый оставляет свой след»: ленты участников складываются во флаг, флаг стягивается в руку на фото (flag-gl.js) ---------- */
+/* ---------- «Кто такой резидент»: знак растёт на весь экран (film.js, отдельный поток) ---------- */
+const film = (() => {
+  let cv = null, send = null, state = "", hide = 0; const end = 2000;
+  const box = () => ({ w: innerWidth, h: innerHeight, px: Math.min(devicePixelRatio || 1, phone ? 1.5 : 1) });
+  const prep = () => {
+    if (state || P2) return; state = "wait"; const d = $(".brand svg path").getAttribute("d"), layer = add(document.body, {}, "fx flk"); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; cv.style.visibility = "hidden"; layer.append(cv);
+    const set = ok => { state = ok ? "ok" : "no"; }, here = () => { const x = document.createElement("script"); x.src = "film.js"; x.onerror = () => set(false); x.onload = () => { const F = MMFilm(cv, d); send = F; F({ warm: 1, ...box() }); set(true); }; document.head.append(x); };
+    let w = null, given = false; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("film.js"); } catch (e) {} if (!w) return here();
+    const bad = () => { if (given) return; given = true; w.terminate(); here(); }, t = setTimeout(bad, 2500); w.onerror = bad;
+    w.onmessage = e => { if (given) return; clearTimeout(t); if (!e.data.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); send = x => w.postMessage(x); w.postMessage({ cv: c, d }, [c]); send({ warm: 1, ...box() }); set(true); };
+    w.postMessage({ ask: 1 });
+  };
+  const stop = () => { if (state !== "ok") return; clearTimeout(hide); send({ stop: 1 }); cv.style.visibility = "hidden"; };
+  const go = () => { cv.style.visibility = "visible"; send({ run: performance.timeOrigin + performance.now() + 20, ...box() }); clearTimeout(hide); hide = setTimeout(stop, end + 120); return open(1030, 1230); };
+  return { prep, stop, go, can: () => state === "ok" };
+})();
+
+/* ---------- «Каждый оставляет свой след»: ленты участников складываются во флаг, а потом изгибаются и становятся теми самыми лентами на фото (flag-gl.js) ---------- */
 const flag = (() => {
   let cv = null, send = null, state = "";
   const px = () => Math.min(devicePixelRatio || 1, phone ? 1.5 : 1), box = () => ({ w: innerWidth, h: innerHeight, px: px() });
   /* готовим заранее, за слайд до перехода */
   const prep = () => {
-    if (state || lite || P2) return; state = "wait"; const svg = $(".brand svg"), o = { n: phone ? 9 : 15, d: $("path", svg).getAttribute("d"), vb: svg.getAttribute("viewBox").split(" ").map(Number).slice(2) };
+    if (state || lite || P2) return; state = "wait"; const pic = new Image(); pic.src = "img/lenty-gl.webp"; pic.decode().then(() => window.createImageBitmap ? createImageBitmap(pic) : pic).then(make, () => { state = "no"; });
+  };
+  const make = pic => {
+    const svg = $(".brand svg"), o = { n: phone ? 12 : 18, d: $("path", svg).getAttribute("d"), vb: svg.getAttribute("viewBox").split(" ").map(Number).slice(2), pic };
     const layer = add(document.body, {}, "fx flk"); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; layer.append(cv);
     const set = ok => { state = ok ? "ok" : "no"; };
     const here = () => { const s = document.createElement("script"); s.src = "flag-gl.js"; s.onerror = () => set(false); s.onload = () => { let F = null; try { F = FlagGL(cv, o); if (F) F.warm(box()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m) : F.run(m); set(!!F); }; document.head.append(s); };
@@ -143,11 +126,11 @@ const flag = (() => {
   /* где на фото рука с лентами и какой длины связка */
   const hand = s => {
     const i = $(".pic", s), r = place(i, s), nw = +i.getAttribute("width"), nh = +i.getAttribute("height"), k = Math.max(r.w / nw, r.h / nh), [ox, oy] = getComputedStyle(i).objectPosition.split(" ").map(v => parseFloat(v) / 100);
-    return [r.x + (r.w - nw * k) * ox + nw * k * .8, r.y + (r.h - nh * k) * oy + nh * k * .31, nh * k * .36];
+    const x = r.x + (r.w - nw * k) * ox, y = r.y + (r.h - nh * k) * oy; return { hand: [x + nw * k * .8, y + nh * k * .31, nh * k * .36], spot: [x + 812 * k, y + 380 * k, k] };
   };
   const go = (to, dir) => {
-    const back = dir < 0 ? 1 : 0, T = 1.3, end = back ? 2.42 : 2.78, at = back ? 1880 : 1980;
-    cv.style.visibility = "visible"; send(Object.assign(box(), { hand: back ? [0, 0, 1] : hand(to), back, T, end, t0: performance.timeOrigin + performance.now() + 20 })); clearTimeout(hide); hide = setTimeout(stop, end * 1000 + 120);
+    const back = dir < 0 ? 1 : 0, T = 1.3, end = back ? 2.42 : 3.2, at = back ? 1880 : 1980;
+    cv.style.visibility = "visible"; send(Object.assign(box(), back ? { hand: [0, 0, 1] } : hand(to), { back, T, end, t0: performance.timeOrigin + performance.now() + 20 })); clearTimeout(hide); hide = setTimeout(stop, end * 1000 + 120);
     return open(1180, at);
   };
   addEventListener("resize", () => { if (state === "ok") setTimeout(() => send(Object.assign(box(), { warm: 1 })), 400); });
@@ -156,7 +139,7 @@ const flag = (() => {
 /* если первые переходы идут рывками, дальше обходимся без шлейфа из фото */
 const watch = () => {
   const f = []; let p = 0;
-  const t = n => { if (p) f.push(n - p); p = n; if (f.length < 40) requestAnimationFrame(t); else if (f.sort((a, b) => a - b)[30] > 34) lite = true; };
+  const t = n => { if (p) f.push(n - p); p = n; if (f.length < 40) requestAnimationFrame(t); else if (f.sort((a, b) => a - b)[30] > 46) lite = true; };
   requestAnimationFrame(t);
 };
 
@@ -246,14 +229,14 @@ const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
 const ahead = s => [s.nextElementSibling, s.previousElementSibling].forEach(x => {
   if (!x || !x.matches(".scene")) return;
   idle(() => $$("img", x).forEach(i => { if (i.offsetParent === null) return; i.loading = "eager"; if (i.decode) i.decode().catch(() => {}); }));
-  const deep = x === s.nextElementSibling ? x : s; if (deep.matches(".who") && !P2) idle(mark); if (s.matches(".story, .sale, .trace, .faq, #events")) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
+  const deep = x === s.nextElementSibling ? x : s; if (!P2 && $$("main .scene").indexOf(s) > 0) idle(film.prep); if (!P2 && $$("main .scene").indexOf(s) > 2) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
 });
 addEventListener("scene-go", e => {
   const { from, to, dir } = e.detail;
-  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f");
+  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); film.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f");
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); root.classList.add("fx-m"); if (k === "words") root.classList.add("fx-w"); if (scenes2d[k]) wait = film(k); else if (k === "flag") { root.classList.add("fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from, from); header(k === "flag" ? 1240 : wait); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); root.classList.add("fx-m"); if (k === "words") root.classList.add("fx-w"); if (k === "sign") wait = film.go(); else if (k === "flag") { root.classList.add("fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from, from); header(k === "flag" ? 1240 : wait); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
