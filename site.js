@@ -196,6 +196,32 @@ if (deck) {
   const COLORS = { navy: "#13162c", blue: "#0635FF", lime: "#D9FF0B", white: "#F7F8FF", orange: "#FC6728" };
   const sheet = document.body.classList.contains("p2"); /* страница партнёров: новый экран целиком накрывает старый */
   let layer = 0, busy = 0; const touch = matchMedia("(hover:none)").matches;
+  /* главная кнопка одна на всех экранах: с первого экрана она сама плавно переезжает вниз, а не появляется второй поверх первой.
+     Если экран закрывают ленты, всё остальное меняется под ними */
+  let undo = null;
+  const pass = (from, to, dir) => {
+    const has = s => s.classList.contains("has-stick"), set = () => { stick.classList.toggle("show", has(to)); stick.classList.toggle("ring", /white|lime/.test(to.dataset.bg)); };
+    if (undo) undo();
+    if (!dir || innerWidth >= 1100) return set();
+    const mine = s => has(s) ? null : $$(".btn", s).find(b => b.offsetWidth && !b.matches(".blue,.line") && b.textContent === stick.textContent);
+    const under = root.classList.contains("fx-m"), sc = under ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : 0, own = has(to) ? mine(from) : has(from) ? mine(to) : null;
+    if (!own && !under) return set();
+    const jobs = []; let run = null, hid = null;
+    undo = () => { undo = null; jobs.forEach(clearTimeout); if (run) run.cancel(); if (hid) hid.style.visibility = ""; stick.classList.remove("now"); set(); };
+    stick.classList.add("now");
+    if (own) {
+      /* где стоит кнопка экрана, без учёта анимации появления */
+      let x = 0, y = 0; for (let e = own; e; e = e.offsetParent) { x += e.offsetLeft; y += e.offsetTop; if (e.classList.contains("scene")) { y -= e.scrollTop; break; } }
+      const w = own.offsetWidth, h = own.offsetHeight, W = stick.offsetWidth, H = stick.offsetHeight, b = parseFloat(getComputedStyle(stick).bottom) || 16;
+      const dx = x + w / 2 - (stick.offsetLeft + W / 2), dy = y + h / 2 - (innerHeight - b - H / 2), t = (H - h) / 2, l = (W - w) / 2;
+      const there = { transform: `translate3d(${dx}px,${dy}px,0)`, clipPath: `inset(${t}px ${l}px round 99px)` }, here = { transform: "translate3d(0,0,0)", clipPath: "inset(-2px -2px round 99px)" };
+      stick.classList.add("show"); const ease = "cubic-bezier(.6,0,.2,1)";
+      if (has(to)) { hid = own; own.style.visibility = "hidden"; run = stick.animate([there, here], { duration: under ? sc + 260 : 720, easing: ease }); }
+      else { run = stick.animate([here, there], { duration: under ? sc : 520, easing: ease, fill: "forwards" }); if (!under) { hid = own; own.style.visibility = "hidden"; } }
+    }
+    if (under) jobs.push(setTimeout(set, sc));
+    jobs.push(setTimeout(() => undo && undo(), under ? sc + 420 : has(to) ? 760 : 520));
+  };
   const show = (i, dir) => {
     const s = scenes[i], old = scenes[at], [a, b] = bg.children;
     root.style.setProperty("--dir", dir);
@@ -210,7 +236,7 @@ if (deck) {
     /* когда экран закрыт полосами или стаей, цвет шапки меняется под ними */
     setTimeout(() => { root.dataset.tone = s.dataset.tone; }, !dir ? 0 : root.classList.contains("fx-m") ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : root.classList.contains("fx-w") ? 520 : root.classList.contains("fx-on") ? 300 : !sheet ? 260 : dir > 0 ? 470 : 150);
     [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
-    if (stick) { stick.classList.toggle("show", s.classList.contains("has-stick")); stick.classList.toggle("ring", /white|lime/.test(s.dataset.bg)); }
+    if (stick) pass(old, s, dir);
     $$("video[controls]").forEach(v => v.pause());
     if (ribbon) ribbon.classList.toggle("off", i !== 0);
     at = i; root.dataset.at = i;

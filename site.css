@@ -724,3 +724,4 @@ html:not(.deck) .flip{display:none}
 @media(max-width:759px){.trace.rest .cols{display:grid;grid-template-columns:1fr auto;column-gap:16px}.trace.rest .cols>div{display:contents}.trace.rest .cols>div>*{grid-column:1/-1}.trace.rest .cols>div>.hot{grid-column:1;align-self:center;margin-top:16px}.trace.rest .pic,.trace.rest.rest .pic{width:auto;height:min(35vh,64vw);height:min(35svh,64vw);aspect-ratio:1400/1845;margin-top:16px}}
 @media(max-width:759px) and (max-height:680px){.trace.rest.rest .pic{height:min(31vh,60vw);height:min(31svh,60vw);margin-top:12px}}
 @media(max-width:339px){.trace.rest.rest .pic{height:25vh;height:25svh}}
+.stick.now{transition:none!important}
