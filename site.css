@@ -739,10 +739,9 @@ html:not(.deck) .flip{display:none}
 .menu .mcta[aria-current]{box-shadow:0 0 0 3px var(--navy),0 0 0 6px var(--white)}
 /* вторая страница сайта в самом низу */
 .menu .mlnk{margin-top:auto;display:flex;align-items:center;justify-content:space-between;padding:clamp(10px,2vh,20px) 0 0;border-top:2px solid var(--orange);color:var(--orange);text-decoration:none;font:700 clamp(15px,min(4.4vw,2.900vh),26px)/1.2 "Benzin",sans-serif}
-.mlnk svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
 .menu li,.menu .mcta,.menu .mlnk{opacity:0;transform:translate3d(0,18px,0);transition:opacity .2s,transform .2s}
 .mo .menu li,.mo .menu .mcta,.mo .menu .mlnk{opacity:1;transform:none;transition:opacity .4s,transform .5s cubic-bezier(.2,.7,.2,1);transition-delay:calc(.2s + var(--n)*25ms)}
-@media(hover:hover){.menu li button:not([aria-current]):hover{color:var(--lime)}.mlnk svg{transition:translate .25s}.mlnk:hover svg{translate:6px 0}}
+@media(hover:hover){.menu li button:not([aria-current]):hover{color:var(--lime)}.menu .mlnk:hover{color:var(--white)}}
 .mo-v .top,.mo-v.under .top{z-index:50;opacity:1;pointer-events:auto}
 .mo .top,.mo.deck[data-tone] .top{color:var(--white)}.mo.deck[data-tone] .brand,.mo.deck[data-tone] .brand svg{color:var(--lime);fill:var(--lime)}
 .mo.deck[data-tone] .lang [aria-pressed=true]{background:var(--white);color:var(--navy)}
