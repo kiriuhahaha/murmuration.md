@@ -275,6 +275,14 @@ setInterval(() => {
 /* ---------- фото резидента меняется полосами ---------- */
 addEventListener("mm-photo", e => {
   const { box, old } = e.detail, src = old && $("canvas", old); if (!src || !box.closest(".scene.on")) return;
+  if (phone) { /* телефон: прошлое фото уезжает целиком, новое уже стоит под ним. Двигаются только два слоя, новых холстов нет */
+    const cur = $("picture.on", box), d = e.detail.dir || 1; $$("picture", box).forEach(x => { x.getAnimations().forEach(a => a.cancel()); x.classList.remove("out"); }); if (!cur || cur === old) return;
+    box.classList.add("slice"); old.classList.add("out");
+    cur.animate([{ transform: "scale(1.1)" }, { transform: "scale(1)" }], { duration: 620, easing: OUT });
+    const a = old.animate([{ transform: "translate3d(0,0,0)" }, { transform: `translate3d(0,${-101 * d}%,0)` }], { duration: 520, easing: BOTH, fill: "forwards" });
+    a.onfinish = () => { old.classList.remove("out"); a.cancel(); if (!$("picture.out", box)) box.classList.remove("slice"); };
+    return;
+  }
   $$(".strip", box).forEach(x => x.remove());
   const n = phone ? 4 : 5, all = [], W = src.width;
   box.classList.add("slice");
@@ -296,12 +304,16 @@ if (hover && !P2) $$(".btn").forEach(b => {
 /* ---------- включение ---------- */
 let wait = 0, seen = 0, flown = false, soon = 0;
 /* пока человек читает, готовим соседние экраны: фото раскодированы, буквы для птиц посчитаны */
-const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
-const ahead = s => [s.nextElementSibling, s.previousElementSibling].forEach(x => {
-  if (!x || !x.matches(".scene")) return;
-  idle(() => $$("img", x).forEach(i => { if (i.offsetParent === null) return; i.loading = "eager"; if (i.decode) i.decode().catch(() => {}); }));
-  const deep = x === s.nextElementSibling ? x : s; if (!P2 && $$("main .scene").indexOf(s) > 0) idle(film.prep); if (!P2 && $$("main .scene").indexOf(s) < 4) idle(silk.prep); if (!P2 && $$("main .scene").indexOf(s) > 2) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][tongue()] : null, deep.dataset.bg)); }
-});
+const order = $$("main .scene");
+const ahead = s => {
+  mmLater(null, "near");
+  if (!P2) { const i = order.indexOf(s); mmLater(film.prep); if (i < 4) mmLater(silk.prep); mmLater(flag.prep); }
+  [s.nextElementSibling, s.previousElementSibling].forEach(x => {
+    if (!x || !x.matches(".scene")) return;
+    $$("img", x).forEach(i => mmLater(() => { if (i.offsetParent === null) return; i.loading = "eager"; return i.decode ? Promise.race([i.decode(), new Promise(r => setTimeout(r, 1500))]) : null; }, "near"));
+    const deep = x === s.nextElementSibling ? x : s; if (window.MMFlock && birds(deep)) { mmLater(() => MMFlock.prep(s), "near"); mmLater(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][tongue()] : null, deep.dataset.bg), "near"); }
+  });
+};
 /* открыл меню или навёл на точки: фото всех слайдов начинают загружаться заранее */
 const fetchAll = () => $$("main img[loading=lazy]").forEach(i => { i.loading = "eager"; });
 [$(".burger"), $(".dots")].forEach(x => x && ["pointerenter", "click", "focusin"].forEach(k => x.addEventListener(k, fetchAll, { once: true })));
@@ -316,7 +328,7 @@ addEventListener("scene-go", e => {
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
   dispatchEvent(new CustomEvent("mm-calm", { detail: wait + 700 }));
-  clearTimeout(soon); soon = setTimeout(() => ahead(s), wait + 1500);
+  clearTimeout(soon); soon = setTimeout(() => ahead(s), wait + 500);
   if (P2) return;
   if (!(root.classList.contains("fx-f") && s.matches(".trace")) && !(root.classList.contains("fx-r") && s.matches(".rest"))) fly(s, wait); flip(s, wait); if (s.id === "sale" && (e.detail.dir >= 0 || e.detail.far)) full(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0 && !e.detail.far) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });

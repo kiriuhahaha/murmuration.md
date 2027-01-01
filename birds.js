@@ -6,9 +6,11 @@
 const B = "#0635FF", L = "#D9FF0B", O = "#FC6728";
 const COL = { dark: [L, O, B, O, L, B], blue: [L, O, L, O, O, L], light: [B, O, B, L, O, B], lime: [B, O, B, O, O, B], orange: [L, B, L, B, B, L] }; /* только цвета бренда; цвет самого фона на нём не виден, поэтому там два других */
 const ALPHA = { dark: .46, blue: .56, light: .34, lime: .34, orange: .46 };
+/* Safari: холст в отдельном потоке рисует процессор, а не видеокарта. Он маленький, это дёшево, а движок Safari с таким холстом на видеокарте иногда роняет страницу */
+const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent), TWO = { willReadFrequently: SAFARI };
 const FRAMES = 10, SIZE = 96, SOFT = [1.8, 3, 4.6]; /* близкие, средние, дальние */
 const Flock = (cv, { TOUCH, CALM }) => {
-const ctx = cv.getContext("2d");
+const ctx = cv.getContext("2d", TWO);
 let tone = "dark", raf = 0;
 const birds = [];
 let W = 0, H = 0, dpr = 1, time = 0, last = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0, scare = 0;
@@ -25,7 +27,7 @@ const swift = (c, w) => {
 /* размытие через тень: работает и в Safari */
 const cache = {};
 const sheet = (col, soft) => cache[col + soft] || (cache[col + soft] = (() => {
-  const s = typeof document === "undefined" ? new OffscreenCanvas(SIZE * FRAMES, SIZE) : document.createElement("canvas"); s.width = SIZE * FRAMES; s.height = SIZE; const c = s.getContext("2d");
+  const s = typeof document === "undefined" ? new OffscreenCanvas(SIZE * FRAMES, SIZE) : document.createElement("canvas"); s.width = SIZE * FRAMES; s.height = SIZE; const c = s.getContext("2d", TWO);
   c.shadowColor = col; c.shadowBlur = SOFT[soft] * 2; c.shadowOffsetX = 4000;
   for (let i = 0; i < FRAMES; i++) { c.save(); c.translate(SIZE * (i + .5) - 4000, SIZE / 2); c.scale(SIZE * .38, SIZE * .38); swift(c, i / (FRAMES - 1)); c.restore(); }
   return s;
@@ -161,7 +163,7 @@ if (typeof document === "undefined") {
   let F = null;
   onmessage = e => {
     const m = e.data;
-    if (m.ask) { let ok = false; try { const c = new OffscreenCanvas(2, 2).getContext("2d"); ok = !!self.requestAnimationFrame && !!c && "shadowBlur" in c; } catch (x) {} postMessage(ok); }
+    if (m.ask) { let ok = false; try { const c = new OffscreenCanvas(2, 2).getContext("2d", TWO); ok = !!self.requestAnimationFrame && !!c && "shadowBlur" in c; } catch (x) {} postMessage(ok); }
     else if (m.cv) F = Flock(m.cv, m.o); else if (F) F(m);
   };
   return;

@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /o/
+
+Sitemap: https://murmuration.md/sitemap.xml

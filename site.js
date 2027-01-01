@@ -129,6 +129,23 @@ addEventListener("keydown", e => {
   if (e.key !== "Tab" && e.key !== "Enter" && e.key !== " ") e.stopImmediatePropagation();
 }, true);
 
+/* ---------- подготовка в паузах ----------
+   Всё тяжёлое (раскодировать фото, собрать переходы, айфон) делается заранее, по одному делу и только когда человек не листает:
+   раньше это попадало ровно на появление текста, и на айфоне он дёргался. tag: прошлые дела с той же меткой больше не нужны */
+window.mmLater = (() => {
+  let list = [], last = 0, t = 0;
+  const touch = ms => { last = Math.max(last, performance.now() + (ms || 0)); };
+  ["touchstart", "touchmove", "touchend", "wheel", "keydown", "pointerdown"].forEach(k => addEventListener(k, () => touch(), { passive: true, capture: true }));
+  addEventListener("mm-calm", e => touch(Math.max(0, (e.detail || 0) - 400)));
+  const pump = () => {
+    t = 0; if (!list.length) return;
+    if (document.hidden || performance.now() - last < 1100) { t = setTimeout(pump, 160); return; }
+    const job = list.shift(); let r = null; try { r = job.f(); } catch (e) {}
+    Promise.resolve(r).catch(() => {}).then(() => { if (!t && list.length) t = setTimeout(pump, 110); });
+  };
+  return (f, tag) => { if (f) list.push({ f, tag }); else list = list.filter(x => x.tag !== tag); if (!t) t = setTimeout(pump, 110); };
+})();
+
 /* ---------- RU / RO / EN ---------- */
 const say = (ru, ro, en) => ({ ro, en })[document.documentElement.lang] || ru;
 const nodes = $$("[data-ro]"), titles = { ru: document.title, ro: document.documentElement.dataset.titleRo, en: document.documentElement.dataset.titleEn };
@@ -176,7 +193,7 @@ const stairs = () => {
   const h = $(".trend h2"), rows = h ? $$(".st, .ln", h) : []; if (rows.length !== 4) return;
   const c = document.createElement("canvas").getContext("2d"), wide = innerWidth > 759 && innerWidth > innerHeight; c.font = '700 200px "Benzin"';
   const m = rows.map(x => { const t = c.measureText(x.textContent.trim()); return { l: -t.actualBoundingBoxLeft / 200, w: (t.actualBoundingBoxLeft + t.actualBoundingBoxRight) / 200 }; }), tall = m.reduce((a, q, i) => a + STAIR[i] / q.w, 0);
-  const W = Math.min(h.parentNode.clientWidth, innerHeight * (wide ? .42 : innerHeight < 720 ? .27 : .24) / tall), base = W / m[3].w;
+  const W = Math.min(h.parentNode.clientWidth, innerHeight * (wide ? (innerHeight < 641 ? .36 : .42) : innerHeight < 720 ? .27 : .24) / tall), base = W / m[3].w;
   h.style.fontSize = base.toFixed(2) + "px";
   rows.forEach((x, i) => { const k = W * STAIR[i] / m[i].w / base; x.style.fontSize = k.toFixed(4) + "em"; x.style.marginLeft = (-m[i].l).toFixed(4) + "em"; });
 };
@@ -187,7 +204,7 @@ const fit = () => { stairs(); $$("[data-fit]").forEach(el => {
   el.style.fontSize = "100px"; el.style.display = "inline-block";
   const w = Math.max(...[...el.querySelectorAll(".l"), el].map(x => x.getBoundingClientRect().width));
   el.style.display = "";
-  el.style.fontSize = Math.min(100 * room / w * .985, innerHeight * (el.matches(".till") ? (innerWidth > innerHeight ? .12 : .17) : innerWidth < 760 ? .3 : innerWidth > innerHeight && el.closest(".hero, .sale") && !document.body.matches(".p2") ? .285 : .42)).toFixed(1) + "px";
+  el.style.fontSize = Math.min(100 * room / w * .985, innerHeight * (el.matches(".till") ? (innerWidth > innerHeight ? .12 : .17) : innerWidth < 760 ? .3 : innerWidth > innerHeight && el.closest(".hero, .sale") && !document.body.matches(".p2") ? (innerHeight < 641 ? .24 : .285) : .42)).toFixed(1) + "px";
   const crew = $(".hero .crew"), row = $(".hero .foot-t");
   if (crew && row && box.contains(crew) && innerWidth > 759) box.style.setProperty("--free", Math.max(120, box.clientHeight - $(".ribbon", box).offsetHeight - row.offsetTop - row.offsetHeight - 14) + "px");
 }); };
@@ -356,7 +373,7 @@ if (deck) {
     const start = ms => { clearTimeout(t); t = setTimeout(() => { put(); v.currentTime = 0; v.classList.add("in"); const p = v.play(); if (p) p.catch(() => { if (v.paused) v.classList.remove("in"); }); }, ms); };
     addEventListener("scene", e => {
       clearTimeout(t); const k = scenes.indexOf(s);
-      if (e.detail.el !== s) { if (Math.abs(scenes.indexOf(e.detail.el) - k) === 1) t = setTimeout(make, 1400); return; }
+      if (e.detail.el !== s) { if (Math.abs(scenes.indexOf(e.detail.el) - k) === 1) t = setTimeout(() => mmLater(make), 1400); return; }
       make(); start(root.classList.contains("fx-m") ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : 0);
     });
     addEventListener("mm-pic", e => { if (e.detail.img === img && v) start(e.detail.at); });
@@ -394,7 +411,7 @@ if (deck) {
       const z = Math.max(W / im.naturalWidth, H / im.naturalHeight), [px, py] = getComputedStyle(im).objectPosition.split(" ").map(v => parseFloat(v) / 100), c = cv.getContext("2d"); c.imageSmoothingQuality = "high";
       c.drawImage(im, (W - im.naturalWidth * z) * px, (H - im.naturalHeight * z) * py, im.naturalWidth * z, im.naturalHeight * z); if (!cv.parentNode) q.append(cv); q.classList.add("drawn");
     };
-    let later = 0; const all = () => view.forEach((q, n) => { const im = $("img", q); (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => setTimeout(() => draw(q), n * 60)); });
+    let later = 0; const all = () => view.forEach((q, n) => { const im = $("img", q); (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => mmLater(() => draw(q))); });
     view.forEach(q => { $("img", q).addEventListener("load", () => draw(q)); });
     addEventListener("resize", () => { clearTimeout(later); later = setTimeout(all, 300); }); if (document.readyState === "complete") setTimeout(all, 1200); else addEventListener("load", () => setTimeout(all, 1200));
     bars.innerHTML = li.map((x, n) => `<button type="button" aria-label="${n + 1}"><i></i></button>`).join("");
@@ -410,7 +427,7 @@ if (deck) {
       if (!fresh) todo.forEach((n, q) => { const to = n <= k ? 1 : 0; run(line[n], [cur[n], to], { duration: 420 + 420 * Math.abs(to - cur[n]), delay: q * 260, easing: "cubic-bezier(.45,.05,.2,1)" }); });
       if (auto) { const back = !fresh && cur[k] > .01 ? 500 : 0; if (back) { run(line[k], [cur[k], 0], { duration: back, easing: "cubic-bezier(.45,.05,.2,1)" }); const f = line[k].film; f.onfinish = () => { if (line[k].film === f) run(line[k], [0, 1], { duration: 5600 - back }); }; } else run(line[k], [0, 1], { duration: 5600 }); }
     };
-    const c = cycle(tales, li, 0, (k, auto, fresh) => { fill(k, auto, fresh); /* первым: он читает размеры, пока на странице ещё ничего не поменялось */ li.forEach((x, n) => x.classList.toggle("on", n === k)); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old } })); });
+    const c = cycle(tales, li, 0, (k, auto, fresh) => { fill(k, auto, fresh); /* первым: он читает размеры, пока на странице ещё ничего не поменялось */ const was = li.findIndex(x => x.classList.contains("on")), dir = k < was ? -1 : 1; li.forEach((x, n) => x.classList.toggle("on", n === k)); dispatchEvent(new CustomEvent("mm-tale", { detail: { on: li[k], off: li[was], dir, fresh: !!fresh } })); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old, dir } })); });
     /* пункты листает только человек: колёсико, палец, стрелки */
     tales.closest(".scene").turnStep = c.next;
     const step = c.turn, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };

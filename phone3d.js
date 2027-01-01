@@ -85,8 +85,8 @@ const Phone = (cv, o) => {
   const fine = gl.getExtension("EXT_texture_filter_anisotropic");
   [o.logo, ...o.shots].forEach((src, u) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
   gl.uniform1i(U.logo, 0); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
-  let raf = 0, t0 = 0, box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0, yaw = FRONT, tilt = .07, vel = 0, due = [0, 0], held = false, home = null, story = 0, age = 0; /* yaw, tilt: поворот и наклон, их меняет только рука. story, age: какая сторис и сколько она уже показана */
-  const size = () => { const w = Math.max(1, Math.round(box[0] * box[2] * low)), h = Math.max(1, Math.round(box[1] * box[2] * low)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } gl.viewport(0, 0, w, h); };
+  let shown = "", drawn = 0, raf = 0, t0 = 0, box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0, yaw = FRONT, tilt = .07, vel = 0, due = [0, 0], held = false, home = null, story = 0, age = 0; /* yaw, tilt: поворот и наклон, их меняет только рука. story, age: какая сторис и сколько она уже показана */
+  const size = () => { const w = Math.max(1, Math.round(box[0] * box[2] * low)), h = Math.max(1, Math.round(box[1] * box[2] * low)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; shown = ""; } gl.viewport(0, 0, w, h); };
   /* держат: идёт точно за рукой. Отпустили: коротко докручивается по инерции и остаётся так, как его повернули */
   const move = dt => {
     const q = 1 - Math.exp(-dt * 38); yaw += due[0] * q; tilt = Math.max(-.6, Math.min(.75, tilt + due[1] * q)); due[0] -= due[0] * q; due[1] -= due[1] * q;
@@ -104,7 +104,10 @@ const Phone = (cv, o) => {
     raf = requestAnimationFrame(draw); const now = performance.now(), t = (clock() - t0) / 1000; if (t < 0) return;
     /* не успеваем: рисуем мельче, зато ровно */
     if (was) { seen++; if (now - was > 37) slow++; if (seen >= 20) { if (slow >= 7 && low > .55) { low *= .8; size(); } seen = slow = 0; } } const dt = Math.min(.05, was ? (now - was) / 1000 : 0); was = now; move(dt);
-    const p = pose(t), [a, b, c] = [p.yaw, p.pitch, p.roll], [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)];
+    const p = pose(t), key = [p.yaw, p.pitch, p.roll, p.k, p.x, p.y].map(x => x.toFixed(4)).join() + story;
+    /* телефон стоит и меняется только полоска сторис: рисуем реже, видеокарта свободна для текста */
+    if (key === shown && now - drawn < 60) return; shown = key; drawn = now;
+    const [a, b, c] = [p.yaw, p.pitch, p.roll], [sa, ca, sb, cb, sc, cc] = [Math.sin(a), Math.cos(a), Math.sin(b), Math.cos(b), Math.sin(c), Math.cos(c)];
     /* поворот: вокруг своей оси, наклон к зрителю, крен */
     gl.uniformMatrix3fv(U.M, false, [cc * ca - sc * sb * sa, sc * ca + cc * sb * sa, -cb * sa, -sc * cb, cc * cb, sb, cc * sa + sc * sb * ca, sc * sa - cc * sb * ca, cb * ca]);
     gl.uniform1i(U.scr, 1 + story); gl.uniform2f(U.pg, story, age);
@@ -171,7 +174,7 @@ const make = () => making || (making = (async () => {
   const svg = document.querySelector(".brand svg"), vb = svg.getAttribute("viewBox").split(" ").map(Number), d = new Path2D(svg.querySelector("path").getAttribute("d"));
   const mark = (color, k) => { const s = document.createElement("canvas"), c = s.getContext("2d"), q = 256 * k / vb[2]; s.width = s.height = 256; c.translate((256 - vb[2] * q) / 2, (256 - vb[3] * q) / 2); c.scale(q, q); c.fillStyle = color; c.fill(d, "evenodd"); return s; };
   if (document.fonts) await Promise.all(['700 21px "Benzin"', '600 46px "Kodchasan MM"'].map(f => document.fonts.load(f, "Приходи").catch(() => {})));
-  const all = async () => { const a = []; for (let i = 0; i < SAY.length; i++) a.push(await screen(i, mark)); return a; }, shots = await all();
+  const all = async () => { const a = []; for (let i = 0; i < SAY.length; i++) { a.push(await screen(i, mark)); await new Promise(r => setTimeout(r, 90)); } return a; }, shots = await all();
   redo = () => all().then(a => send && send({ shots: a }));
   const o = { logo: await bitmap(mark("#000", .94)), shots, small, calm };
   const here = () => { try { send = Phone(cv, o); } catch (e) { send = null; } };
@@ -191,7 +194,7 @@ addEventListener("scene", e => {
   const s = e.detail.el;
   if (s === scene) { const sw = parseFloat(getComputedStyle(root).getPropertyValue("--sw")); play(root.classList.contains("fx-on") && sw ? sw * 1000 - 150 : 200); return; }
   if (playing) { stop(); setTimeout(() => { if (!scene.classList.contains("on")) send({ stop: 1 }); }, 1300); }   /* на время перехода замирает и не мешает */
-  want = 0; if (s === scene.previousElementSibling || s === scene.nextElementSibling) setTimeout(() => { if (seen()) make(); }, 3400);
+  want = 0; if (s === scene.previousElementSibling || s === scene.nextElementSibling) mmLater(() => { if (seen()) return make(); });
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) stop(1); else if (scene.classList.contains("on")) play(0); });
 addEventListener("resize", () => { if (playing) send({ box: size() }); });
