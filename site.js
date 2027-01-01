@@ -680,7 +680,7 @@ $$(".viber, a.phone").forEach(a => {
 
 /* заявка: сохраняется в таблицу и CRM (скрипт Google по адресу FORM), даже если человек потом не напишет.
    Пока FORM пустой или нет связи, открывается Telegram с готовым сообщением. */
-const FORM = "", OWNER = "https://t.me/kiriuhahaha";
+const FORM = "https://script.google.com/macros/s/AKfycbwmt47YoFkJq3TnF4zulcxiItllSZSX4Y2xCOZAw_TbSCdxqURuDvpqLBistgWMSaEw/exec", OWNER = "https://t.me/kiriuhahaha";
 const form = $(".apply");
 if (form) form.addEventListener("submit", async e => {
   e.preventDefault(); const btn = $("button", form); if (btn.disabled) return;
