@@ -181,7 +181,7 @@ const fit = () => $$("[data-fit]").forEach(el => {
   if (crew && row && box.contains(crew) && innerWidth > 759) box.style.setProperty("--free", Math.max(120, box.clientHeight - $(".ribbon", box).offsetHeight - row.offsetTop - row.offsetHeight - 14) + "px");
 });
 
-let go = () => {};
+let go = () => {}, jump = i => scenes[i] && scenes[i].scrollIntoView();
 const leaf = d => go(at + d);   /* соседний экран */
 if (deck) {
   root.classList.add("deck", "still");
@@ -237,6 +237,8 @@ if (deck) {
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
     busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.matches(".fx-s,.fx-m") ? parseFloat(root.style.getPropertyValue("--sw")) * 1000 + 300 : root.classList.contains("fx-w") ? 1500 : 860); return true;
   };
+  /* из меню: слайд меняется сразу, пока меню закрывает экран */
+  jump = i => { if (i === at || !scenes[i]) return; busy = performance.now() + 700; show(i, 0); };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
   /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?», «Что есть у резидента», карусель (колесо, палец, клавиши). Вопросы открываются только нажатием */
   const inner = dir => {
@@ -282,6 +284,41 @@ if (deck) {
   const first = byHash(location.hash);
   show(first > 0 ? first : 0, 0);
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("still")));
+}
+
+/* меню из трёх полосок: список всех слайдов */
+{
+  const nav = $(".menu"), b = $(".burger"), main = $("main");
+  if (nav && b) {
+    let t = 0;
+    const set = on => {
+      clearTimeout(t); root.classList.toggle("mo", on); if (on) root.classList.add("mo-v"); else t = setTimeout(() => root.classList.remove("mo-v"), 560);
+      b.setAttribute("aria-expanded", on); nav.inert = !on; main.inert = on; const st = $(".stick"); if (st) st.inert = on;
+      if (on) $$("[data-go]", nav).forEach(x => +x.dataset.go === (deck ? at : -1) ? x.setAttribute("aria-current", "true") : x.removeAttribute("aria-current"));
+    };
+    b.addEventListener("click", () => set(!root.classList.contains("mo")));
+    nav.addEventListener("click", e => { const x = e.target.closest("[data-go]"); if (!x) return; set(false); jump(+x.dataset.go); b.focus({ preventScroll: true }); });
+    /* пока меню открыто, слайды под ним не листаются */
+    ["wheel", "touchstart", "touchmove"].forEach(k => [nav, $(".top")].forEach(x => x.addEventListener(k, e => { if (root.classList.contains("mo")) e.stopPropagation(); }, { passive: true })));
+    document.addEventListener("keydown", e => { if (!root.classList.contains("mo")) return; e.stopPropagation(); if (e.key === "Escape") { set(false); b.focus(); } }, true);
+  }
+}
+
+/* «Выдохни»: фото оживает, когда переход закончился. Ролик короткий, без звука; если телефон бережёт заряд или трафик, остаётся фото */
+{
+  const s = $(".scene.rest"), img = s && $(".pic", s), net = navigator.connection;
+  if (deck && img && !(net && net.saveData)) {
+    let v = null, t = 0;
+    const put = () => { if (v) Object.assign(v.style, { left: img.offsetLeft + "px", top: img.offsetTop + "px", width: img.offsetWidth + "px", height: img.offsetHeight + "px", objectPosition: getComputedStyle(img).objectPosition }); };
+    const make = () => { if (v) return; v = document.createElement("video"); v.className = "pv"; v.muted = v.loop = v.playsInline = true; v.setAttribute("muted", ""); v.setAttribute("playsinline", ""); v.setAttribute("aria-hidden", "true"); v.tabIndex = -1; v.preload = "auto"; v.src = innerWidth < 760 ? "video/dance-m.mp4" : "video/dance.mp4"; img.after(v); put(); };
+    addEventListener("scene", e => {
+      clearTimeout(t); const k = scenes.indexOf(s);
+      if (e.detail.el !== s) { if (Math.abs(scenes.indexOf(e.detail.el) - k) === 1) t = setTimeout(make, 1400); return; }
+      make(); t = setTimeout(() => { put(); v.currentTime = 0; const p = v.play(); if (p) p.then(() => { if (scenes[at] === s) v.classList.add("in"); }).catch(() => {}); }, root.classList.contains("fx-r") ? 2280 : root.classList.contains("fx-on") ? 1700 : 1300);
+    });
+    addEventListener("scene-go", e => { if (v && e.detail.from === s && e.detail.to !== s) { v.pause(); setTimeout(() => v.classList.remove("in"), 180); } });
+    addEventListener("resize", () => setTimeout(put, 200)); addEventListener("mm-text", () => setTimeout(put, 60));
+  }
 }
 
 /* истории переключаются сами, пока экран открыт; нажатие выбирает вручную. ms = 0: само не переключается, листает только человек */

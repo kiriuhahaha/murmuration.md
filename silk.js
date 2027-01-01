@@ -52,7 +52,7 @@ self.MMSilk = (cv, pic) => {
     gl.uniform4fv(U.win, mix([-9, -9, m.w + 18, m.h + 18], m.slot, k)); gl.uniform4fv(U.img, mix(m.full, m.pic, k)); gl.uniform1f(U.rad, m.rad * Math.min(1, k * 4)); gl.drawArrays(gl.TRIANGLES, 0, 3);
   };
   return m => {
-    if (m.stop) return stop(); stop(); size(m); if (m.warm) { draw(.5, m); clear(); return; }
+    if (m.stop) return stop(); if (m.tex) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, m.tex); if (two) gl.generateMipmap(gl.TEXTURE_2D); return; } stop(); size(m); if (m.warm) { draw(.5, m); clear(); return; }
     let was = 0, slow = 0, seen = 0;
     const frame = () => {
       const now = performance.now(), t = (performance.timeOrigin + now - m.t0) / 1000; if (t >= m.end + .07) return stop(); raf = requestAnimationFrame(frame);
