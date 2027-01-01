@@ -37,7 +37,7 @@ const swarm = (from, to, dir) => {
 const kind = (from, to, dir) => {
   const s = dir > 0 ? to : from; if (P2) return key(s) ? "words" : "cols";   /* назад играет тот же самый переход */
   if (hover && (dir > 0 ? from : to).matches(".hero")) return "";   /* на компьютере здесь пролёт сквозь букву «О» */
-  return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : lite ? "cols" : s.matches(".who") ? "sign" : s.matches(".trace") ? "tape" : "cols";
+  return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : lite ? "cols" : s.matches(".who") ? "sign" : s.matches(".trace") && flag.can() ? "flag" : "cols";
 };
 /* ленты только трёх главных цветов. Вертикальные (кроме «Уже провели») и всегда падают сверху вниз, вперёд и назад одинаково:
    закрыли старый кадр, ушли вниз, и за ними сверху вниз открылся новый */
@@ -84,7 +84,7 @@ const bands = (type, s) => {
   later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 160);
   return words ? 1640 : phone ? 400 : 440;
 };
-/* ---------- знак и лента: рисуются на холсте, чтобы края были чёткими при любом размере ---------- */
+/* ---------- знак: рисуется на холсте, чтобы края были чёткими при любом размере ---------- */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), part = (t, a, b) => clamp((t - a) / (b - a));
 const smooth = t => t * t * (3 - 2 * t);
 /* точка внутри знака, вокруг которой он растёт: самое широкое место, чтобы цвет закрыл весь экран */
@@ -111,33 +111,6 @@ const scenes2d = {
       const o = part(t, 800, 1380), h = part(t, 880, 1480); if (o > 0) put(Math.pow(o, 1.35), C.orange, 0, smooth(part(t, 800, 960)));
       if (h > 0) { c.globalCompositeOperation = "destination-out"; put(Math.pow(h, 1.35), "#000", 0, smooth(part(t, 880, 1040))); c.globalCompositeOperation = "source-over"; }
     } };
-  },
-  /* «Каждый оставляет свой след»: лента участника летит по экрану сверху вниз, закрывает его собой и уходит, оставляя новый слайд */
-  tape: (c, W, H) => {
-    const n = W < 760 ? 4 : 3, gap = H / n, P = [], L = gap * .5, E = gap * .3, wave = (x, k) => Math.sin(x / W * 5 + k * 1.7) * gap * .09;
-    for (let k = 0; k < n; k++) {
-      const y = gap * (k + .5), right = k % 2 === 0, M = 44;
-      for (let i = 0; i <= M; i++) { const x = (right ? i / M : 1 - i / M) * (W + E * 2) - E; P.push([x, y + wave(x, k)]); }
-      if (k < n - 1) { const x = right ? W + E : -E, y1 = y + wave(x, k), y2 = y + gap + wave(x, k + 1), ry = (y2 - y1) / 2; for (let i = 1; i < 16; i++) { const a = i / 16 * Math.PI; P.push([x + (right ? 1 : -1) * Math.sin(a) * L * .8, y1 + ry - Math.cos(a) * ry]); } }
-    }
-    P.unshift([-gap * 1.3, P[0][1] - gap * .1]); const z = P[P.length - 1], out = n % 2 ? 1 : -1; P.push([z[0] + out * gap * 1.2, z[1] + gap * .1]);
-    const D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const len = D[D.length - 1];
-    const line = (a, b, w, color, side = 0) => {
-      a *= len; b *= len; if (b - a < 1) return; c.beginPath(); let first = true;
-      const at = (i, d) => { const q = (d - D[i - 1]) / (D[i] - D[i - 1] || 1), p = P[i - 1], r = P[i], l = D[i] - D[i - 1] || 1, nx = -(r[1] - p[1]) / l * side, ny = (r[0] - p[0]) / l * side, x = p[0] + (r[0] - p[0]) * q + nx, y = p[1] + (r[1] - p[1]) * q + ny; if (first) c.moveTo(x, y); else c.lineTo(x, y); first = false; };
-      for (let i = 1; i < P.length; i++) { if (D[i] < a || D[i - 1] > b) continue; if (first) at(i, Math.max(a, D[i - 1])); at(i, Math.min(b, D[i])); }
-      c.lineWidth = w; c.strokeStyle = color; c.stroke();
-    };
-    /* концы ленты вырезаны уголком, как у настоящей */
-    const spot = d => { d = clamp(d) * len; let i = 1; while (i < P.length - 1 && D[i] < d) i++; const l = D[i] - D[i - 1] || 1, q = (d - D[i - 1]) / l, ux = (P[i][0] - P[i - 1][0]) / l, uy = (P[i][1] - P[i - 1][1]) / l; return [P[i - 1][0] + ux * q * l, P[i - 1][1] + uy * q * l, ux, uy]; };
-    const edge = (d, w, way) => { const [x, y, ux, uy] = spot(d), f = w * .3 * way, h = w / 2, b = -2 * way, at = (k, v) => [x + ux * k - uy * v, y + uy * k + ux * v]; c.beginPath(); [at(b, -h), at(f, -h), at(0, 0), at(f, h), at(b, h)].forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fillStyle = C.blue; c.fill(); };
-    c.lineJoin = "round"; const go = (t, a, b) => { const q = part(t, a, b); return q < .5 ? 2 * q * q * .9 + q * .1 : 1 - (2 * (1 - q) * (1 - q) * .9 + (1 - q) * .1); };
-    return { cover: 800, open: 980, end: 1640, draw: t => {
-      const head = go(t, 0, 780), tail = go(t, 860, 1640), w = gap * 1.42; c.lineCap = "butt";
-      const e = k => t && head < 1 ? w * .6 * k / len : 0, z = k => tail > 0 ? w * .6 * k / len : 0;
-      line(tail, head, w, C.blue); if (head < 1) edge(head, w, 1); if (tail > 0 && tail < 1) edge(tail, w, -1);
-      line(tail - z(.19), head + e(.19), gap * .2, C.lime, -gap * .3); line(tail - z(.22), head + e(.22), gap * .1, C.orange, gap * .34);
-    } };
   }
 };
 const film = name => {
@@ -148,6 +121,35 @@ const film = name => {
   requestAnimationFrame(step);
   root.style.setProperty("--sc", f.cover / 1000 + .03 + "s"); root.style.setProperty("--sw", f.open / 1000 + "s"); return f.open;
 };
+/* ---------- «Каждый оставляет свой след»: ленты участников складываются во флаг, флаг стягивается в руку на фото (flag-gl.js) ---------- */
+const flag = (() => {
+  let cv = null, send = null, state = "";
+  const px = () => Math.min(devicePixelRatio || 1, phone ? 1.5 : 1), box = () => ({ w: innerWidth, h: innerHeight, px: px() });
+  /* готовим заранее, за слайд до перехода */
+  const prep = () => {
+    if (state || lite || P2) return; state = "wait"; const svg = $(".brand svg"), o = { n: phone ? 9 : 15, d: $("path", svg).getAttribute("d"), vb: svg.getAttribute("viewBox").split(" ").map(Number).slice(2) };
+    const layer = add(document.body, {}, "fx flk"); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; layer.append(cv);
+    const set = ok => { state = ok ? "ok" : "no"; };
+    const here = () => { const s = document.createElement("script"); s.src = "flag-gl.js"; s.onerror = () => set(false); s.onload = () => { let F = null; try { F = FlagGL(cv, o); if (F) F.warm(box()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m) : F.run(m); set(!!F); }; document.head.append(s); };
+    let w = null, given = false; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("flag-gl.js"); } catch (e) {} if (!w) return here();
+    const bad = () => { if (given) return set(false); given = true; w.terminate(); here(); }, t = setTimeout(() => { if (!given) bad(); }, 2500);
+    w.onerror = bad;
+    w.onmessage = e => { const m = e.data; if (m.ready !== undefined) return set(m.ready); if (given) return; clearTimeout(t); if (!m.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); send = x => w.postMessage(x); w.postMessage({ cv: c, o, m: box() }, [c]); };
+  };
+  let hide = 0; const stop = () => { if (state !== "ok") return; clearTimeout(hide); send({ stop: 1 }); cv.style.visibility = "hidden"; };
+  /* где на фото рука с лентами и какой длины связка */
+  const hand = s => {
+    const i = $(".pic", s), r = place(i, s), nw = +i.getAttribute("width"), nh = +i.getAttribute("height"), k = Math.max(r.w / nw, r.h / nh), [ox, oy] = getComputedStyle(i).objectPosition.split(" ").map(v => parseFloat(v) / 100);
+    return [r.x + (r.w - nw * k) * ox + nw * k * .8, r.y + (r.h - nh * k) * oy + nh * k * .31, nh * k * .36];
+  };
+  const go = (to, dir) => {
+    const back = dir < 0 ? 1 : 0, T = 1.3, end = back ? 2.02 : 2.18, open = back ? 1540 : 1580;
+    cv.style.visibility = "visible"; send(Object.assign(box(), { hand: back ? [0, 0, 1] : hand(to), back, T, end, t0: performance.timeOrigin + performance.now() + 20 })); clearTimeout(hide); hide = setTimeout(stop, end * 1000 + 120);
+    root.style.setProperty("--sc", "1.14s"); root.style.setProperty("--sw", open / 1000 + "s"); return open;
+  };
+  addEventListener("resize", () => { if (state === "ok") setTimeout(() => send(Object.assign(box(), { warm: 1 })), 400); });
+  return { prep, stop, go, can: () => state === "ok" && !lite };
+})();
 /* если первые переходы идут рывками, дальше обходимся без шлейфа из фото */
 const watch = () => {
   const f = []; let p = 0;
@@ -241,21 +243,21 @@ const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
 const ahead = s => [s.nextElementSibling, s.previousElementSibling].forEach(x => {
   if (!x || !x.matches(".scene")) return;
   idle(() => $$("img", x).forEach(i => { if (i.offsetParent === null) return; i.loading = "eager"; if (i.decode) i.decode().catch(() => {}); }));
-  const deep = x === s.nextElementSibling ? x : s; if (deep.matches(".who") && !P2) idle(mark); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
+  const deep = x === s.nextElementSibling ? x : s; if (deep.matches(".who") && !P2) idle(mark); if (s.matches(".story, .sale, .trace, .faq, #events")) idle(flag.prep); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
 });
 addEventListener("scene-go", e => {
   const { from, to, dir } = e.detail;
-  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m");
+  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); flag.stop(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m", "fx-f");
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); if (scenes2d[k]) { root.classList.add("fx-m"); wait = film(k); } else wait = bands(k, dir > 0 ? to : from); header(wait); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); if (scenes2d[k]) { root.classList.add("fx-m"); wait = film(k); } else if (k === "flag") { root.classList.add("fx-m", "fx-f"); wait = flag.go(to, dir); } else wait = bands(k, dir > 0 ? to : from); header(k === "flag" ? 1180 : wait); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
   dispatchEvent(new CustomEvent("mm-calm", { detail: wait + 700 }));
   clearTimeout(soon); soon = setTimeout(() => ahead(s), wait + 1500);
   if (P2) return;
-  fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
+  if (!(root.classList.contains("fx-f") && s.matches(".trace"))) fly(s, wait); flip(s, wait); if (s.id === "sale") slam(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });
 
 /* ---------- первое открытие ---------- */
