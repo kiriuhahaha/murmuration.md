@@ -544,7 +544,7 @@ if (fan && deck) {
   ["touchend", "touchcancel"].forEach(t => stage.addEventListener(t, drop, { passive: true }));
   fan.addEventListener("dragstart", e => e.preventDefault());
   fan.addEventListener("pointerdown", e => { if (e.pointerType === "mouse" && e.button === 0) { grab(e.clientX, e.clientY, e.timeStamp); fan.classList.add("drag"); } });
-  addEventListener("pointermove", e => { if (e.pointerType === "mouse") pull(e.clientX, e.clientY, e.timeStamp); }, { passive: true });
+  addEventListener("pointermove", e => { if (e.pointerType !== "mouse") return; if (e.buttons & 1) pull(e.clientX, e.clientY, e.timeStamp); else if (hold) { drop(e); fan.classList.remove("drag"); } }, { passive: true });
   ["pointerup", "pointercancel"].forEach(t => addEventListener(t, e => { if (e.pointerType === "mouse") { drop(e); fan.classList.remove("drag"); } }));
   /* после прокрутки или остановки пальцем нажатие не должно ничего открыть */
   addEventListener("click", e => { if (eat && fan.contains(e.target)) { eat = false; e.stopPropagation(); e.preventDefault(); } }, true);

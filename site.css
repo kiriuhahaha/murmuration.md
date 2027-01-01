@@ -700,9 +700,9 @@ html:not(.deck) .flip{display:none}
 .deck.fx-m .scene.on,.deck.fx-m .p2 .scene.on{animation:swap .01s linear var(--sc) both}
 .deck.fx-on .on .rise{transition-duration:1.1s,.8s}.deck.fx-f .trace.on .pic,.deck.fx-r .rest.on .pic{transition-duration:.01s}
 /* летающий телефон (phone3d.js): пока модели нет, стоит плоский */
-.faq .phone{position:absolute!important;z-index:1;cursor:grab;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;margin:0;max-width:none}.faq .phone canvas{position:absolute;inset:0;width:100%;height:100%}
+.faq .phone{position:absolute!important;z-index:1;touch-action:pan-y;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;margin:0;max-width:none}.faq .phone canvas{position:absolute;inset:0;width:100%;height:100%}
 .faq .phone img{position:absolute;top:50%;left:50%;height:78%;width:auto;aspect-ratio:560/1220;object-fit:cover;border-radius:13%/6%;border:5px solid var(--orange);transform:translate(-50%,-50%) rotate(7deg);background:var(--navy)}
-.faq .phone.live img{display:none}.faq .phone.held{cursor:grabbing}
+.faq .phone.live img{display:none}.faq .phone.over{cursor:grab}.faq .phone.held{cursor:grabbing}
 .deck .faq .phone{opacity:0;transition:opacity .35s}.deck .faq.on .phone{opacity:1;transition:opacity .3s}.deck.fx-m .faq.gone .phone{transition-delay:var(--sc)}
 @media(min-width:760px){.faq .phone{right:5vw;top:0;width:min(38vw,80vh);height:100%}}
 @media(max-width:759px){.faq .phone{left:0;right:0;bottom:72px;height:min(38vh,calc(100vh - 446px));height:min(38vh,calc(100svh - 446px));transform-origin:50% 100%;transition:opacity .35s,transform .6s var(--ease)!important}.faq:has([open]) .phone{transform:scale(.66)}.faq.scene::before{display:none}.faq .in{margin-top:12px}}
