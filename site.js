@@ -206,7 +206,7 @@ if (deck) {
     up.style.background = COLORS[s.dataset.bg]; up.style.zIndex = 1; down.style.zIndex = 0; up.classList.add("on");
     setTimeout(() => { if (up.style.zIndex === "1") down.classList.remove("on"); }, 700);
     /* когда экран закрыт полосами или стаей, цвет шапки меняется под ними */
-    setTimeout(() => { root.dataset.tone = s.dataset.tone; }, !dir ? 0 : root.classList.contains("fx-w") ? 520 : root.classList.contains("fx-on") ? 300 : !sheet ? 260 : dir > 0 ? 470 : 150);
+    setTimeout(() => { root.dataset.tone = s.dataset.tone; }, !dir ? 0 : root.classList.contains("fx-m") ? parseFloat(root.style.getPropertyValue("--sc")) * 1000 : root.classList.contains("fx-w") ? 520 : root.classList.contains("fx-on") ? 300 : !sheet ? 260 : dir > 0 ? 470 : 150);
     [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
     if (stick) { stick.classList.toggle("show", s.classList.contains("has-stick")); stick.classList.toggle("ring", /white|lime/.test(s.dataset.bg)); }
     $$("video[controls]").forEach(v => v.pause());
@@ -217,7 +217,7 @@ if (deck) {
   go = i => {
     const t = performance.now();
     if (i === at || i < 0 || i >= scenes.length || t < busy) return false;
-    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.classList.contains("fx-s") ? parseFloat(root.style.getPropertyValue("--sw")) * 1000 + 420 : root.classList.contains("fx-w") ? 1500 : 860); return true;
+    busy = t + (sheet ? 680 : touch ? 560 : 820); show(i, i > at ? 1 : -1); if (root.classList.contains("fx-on")) busy = t + (root.matches(".fx-s,.fx-m") ? parseFloat(root.style.getPropertyValue("--sw")) * 1000 + 420 : root.classList.contains("fx-w") ? 1500 : 860); return true;
   };
   const edge = dir => { const s = scenes[at]; return dir > 0 ? s.scrollTop + s.clientHeight >= s.scrollHeight - 2 : s.scrollTop <= 1; };
   /* сначала листается то, что внутри экрана, и только потом сам экран: «Знакомо?», «Что есть у резидента», карусель (колесо, палец, клавиши). Вопросы открываются только нажатием */

@@ -687,3 +687,7 @@ html:not(.deck) .flip{display:none}
 .po-h .vx{position:relative;top:auto;right:auto;flex:none;margin:-9px -10px -9px auto;color:var(--navy)}.reel .po-h .vx svg{width:25px;height:25px;stroke-width:2.2}.vs:not(.cur) .vx{pointer-events:none}
 @media(max-width:759px){.vbox .reel{width:min(88vw,49.5vh)}}
 .deck.fx-on .top,.deck.fx-on .brand,.deck.fx-on .brand svg{transition:opacity .25s}
+/* знак и лента: старый слайд стоит на месте, пока его не закрыли, новый появляется, когда экран открывается (motion.js) */
+.deck.fx-m .bg i.on{transition:opacity .01s var(--sc)}.deck.fx-m .scene.gone{transition-delay:var(--sc)}
+.deck.fx-m .gone .rise{transform:none;opacity:0;transition:opacity .01s var(--sc)}.deck.fx-m .gone .w>span{animation:hide .01s linear var(--sc) both}
+.deck.fx-m .on .rise{transition-delay:calc(var(--sw) + var(--n,0)*55ms)}.deck.fx-m .on .w>span{animation-delay:calc(var(--sw) + .1s + var(--n,0)*60ms)}

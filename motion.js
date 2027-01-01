@@ -37,7 +37,7 @@ const swarm = (from, to, dir) => {
 const kind = (from, to, dir) => {
   const s = dir > 0 ? to : from; if (P2) return key(s) ? "words" : "cols";   /* назад играет тот же самый переход */
   if (hover && (dir > 0 ? from : to).matches(".hero")) return "";   /* на компьютере здесь пролёт сквозь букву «О» */
-  return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : "";
+  return WORDS[s.id] ? "words" : s.matches(".rest, .sale, .story, .faq, .hero + .scene") ? "cols" : lite ? "cols" : s.matches(".who") ? "sign" : s.matches(".trace") ? "tape" : "cols";
 };
 /* ленты только трёх главных цветов. Вертикальные (кроме «Уже провели») и всегда падают сверху вниз, вперёд и назад одинаково:
    закрыли старый кадр, ушли вниз, и за ними сверху вниз открылся новый */
@@ -83,6 +83,70 @@ const bands = (type, s) => {
   }
   later(() => { front.replaceChildren(); front.style.zIndex = ""; }, total + step * n + 160);
   return words ? 1640 : phone ? 400 : 440;
+};
+/* ---------- знак и лента: рисуются на холсте, чтобы края были чёткими при любом размере ---------- */
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), part = (t, a, b) => clamp((t - a) / (b - a));
+const smooth = t => t * t * (3 - 2 * t);
+/* точка внутри знака, вокруг которой он растёт: самое широкое место, чтобы цвет закрыл весь экран */
+let sign = null;
+const mark = () => {
+  if (sign) return sign; const svg = $(".brand svg"), p = new Path2D($("path", svg).getAttribute("d")), [, , w, h] = svg.getAttribute("viewBox").split(" ").map(Number), c = document.createElement("canvas").getContext("2d");
+  let best = { r: 0 }; const inside = (x, y) => c.isPointInPath(p, x, y, "evenodd");
+  for (let y = 10; y < h; y += 14) for (let x = 10; x < w; x += 14) { if (!inside(x, y)) continue; let r = 6; while (r < 200 && [...Array(16)].every((_, k) => inside(x + Math.cos(k * .3927) * r, y + Math.sin(k * .3927) * r))) r += 6; if (r > best.r) best = { x, y, r }; }
+  return sign = { p, w, h, x: best.x, y: best.y, r: best.r - 6 };
+};
+const scenes2d = {
+  /* «Кто такой резидент»: наш знак взмывает в центре, заполняет экран цветом, и новый слайд открывается сквозь него */
+  sign: (c, W, H) => {
+    const m = mark(), s0 = Math.min(W * .62, H * .6, 460) / m.w, full = Math.hypot(W, H) / 2 / m.r * 1.06;
+    /* q: 0 = знак целиком по центру, 1 = закрыл экран. Растёт как наезд камеры */
+    const put = (q, color, turn, k = 1) => {
+      const s = s0 * Math.pow(full / s0, q) * k; if (s <= .001) return; const e = smooth(clamp(q * 1.6));
+      c.save(); c.translate(W / 2, H / 2); c.rotate(turn); c.scale(s, s); c.translate(-(m.w / 2 + (m.x - m.w / 2) * e), -(m.h / 2 + (m.y - m.h / 2) * e)); c.fillStyle = color; c.fill(m.p, "evenodd"); c.restore();
+    };
+    const pop = t => { const x = part(t, 0, 340) - 1; return 1 + 2.4 * x * x * x + 1.4 * x * x; };
+    return { cover: 800, open: 900, end: 1480, draw: t => {
+      if (t < 800) { const z = Math.pow(part(t, 400, 790), 1.5), a = -.35 * (1 - smooth(part(t, 0, 420))); put(z, C.orange, a, pop(part(t, 40, 380) * 340) * 1.1); put(Math.pow(part(t, 430, 800), 1.5), C.lime, a, pop(t)); return; }
+      c.fillStyle = C.lime; c.fillRect(0, 0, W, H);
+      const o = part(t, 800, 1380), h = part(t, 880, 1480); if (o > 0) put(Math.pow(o, 1.35), C.orange, 0, smooth(part(t, 800, 960)));
+      if (h > 0) { c.globalCompositeOperation = "destination-out"; put(Math.pow(h, 1.35), "#000", 0, smooth(part(t, 880, 1040))); c.globalCompositeOperation = "source-over"; }
+    } };
+  },
+  /* «Каждый оставляет свой след»: лента участника летит по экрану сверху вниз, закрывает его собой и уходит, оставляя новый слайд */
+  tape: (c, W, H) => {
+    const n = W < 760 ? 4 : 3, gap = H / n, P = [], L = gap * .5, E = gap * .3, wave = (x, k) => Math.sin(x / W * 5 + k * 1.7) * gap * .09;
+    for (let k = 0; k < n; k++) {
+      const y = gap * (k + .5), right = k % 2 === 0, M = 44;
+      for (let i = 0; i <= M; i++) { const x = (right ? i / M : 1 - i / M) * (W + E * 2) - E; P.push([x, y + wave(x, k)]); }
+      if (k < n - 1) { const x = right ? W + E : -E, y1 = y + wave(x, k), y2 = y + gap + wave(x, k + 1), ry = (y2 - y1) / 2; for (let i = 1; i < 16; i++) { const a = i / 16 * Math.PI; P.push([x + (right ? 1 : -1) * Math.sin(a) * L * .8, y1 + ry - Math.cos(a) * ry]); } }
+    }
+    P.unshift([-gap * 1.3, P[0][1] - gap * .1]); const z = P[P.length - 1], out = n % 2 ? 1 : -1; P.push([z[0] + out * gap * 1.2, z[1] + gap * .1]);
+    const D = [0]; for (let i = 1; i < P.length; i++) D.push(D[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1])); const len = D[D.length - 1];
+    const line = (a, b, w, color, side = 0) => {
+      a *= len; b *= len; if (b - a < 1) return; c.beginPath(); let first = true;
+      const at = (i, d) => { const q = (d - D[i - 1]) / (D[i] - D[i - 1] || 1), p = P[i - 1], r = P[i], l = D[i] - D[i - 1] || 1, nx = -(r[1] - p[1]) / l * side, ny = (r[0] - p[0]) / l * side, x = p[0] + (r[0] - p[0]) * q + nx, y = p[1] + (r[1] - p[1]) * q + ny; if (first) c.moveTo(x, y); else c.lineTo(x, y); first = false; };
+      for (let i = 1; i < P.length; i++) { if (D[i] < a || D[i - 1] > b) continue; if (first) at(i, Math.max(a, D[i - 1])); at(i, Math.min(b, D[i])); }
+      c.lineWidth = w; c.strokeStyle = color; c.stroke();
+    };
+    /* концы ленты вырезаны уголком, как у настоящей */
+    const spot = d => { d = clamp(d) * len; let i = 1; while (i < P.length - 1 && D[i] < d) i++; const l = D[i] - D[i - 1] || 1, q = (d - D[i - 1]) / l, ux = (P[i][0] - P[i - 1][0]) / l, uy = (P[i][1] - P[i - 1][1]) / l; return [P[i - 1][0] + ux * q * l, P[i - 1][1] + uy * q * l, ux, uy]; };
+    const edge = (d, w, way) => { const [x, y, ux, uy] = spot(d), f = w * .3 * way, h = w / 2, b = -2 * way, at = (k, v) => [x + ux * k - uy * v, y + uy * k + ux * v]; c.beginPath(); [at(b, -h), at(f, -h), at(0, 0), at(f, h), at(b, h)].forEach((q, i) => i ? c.lineTo(...q) : c.moveTo(...q)); c.closePath(); c.fillStyle = C.blue; c.fill(); };
+    c.lineJoin = "round"; const go = (t, a, b) => { const q = part(t, a, b); return q < .5 ? 2 * q * q * .9 + q * .1 : 1 - (2 * (1 - q) * (1 - q) * .9 + (1 - q) * .1); };
+    return { cover: 800, open: 980, end: 1640, draw: t => {
+      const head = go(t, 0, 780), tail = go(t, 860, 1640), w = gap * 1.42; c.lineCap = "butt";
+      const e = k => t && head < 1 ? w * .6 * k / len : 0, z = k => tail > 0 ? w * .6 * k / len : 0;
+      line(tail, head, w, C.blue); if (head < 1) edge(head, w, 1); if (tail > 0 && tail < 1) edge(tail, w, -1);
+      line(tail - z(.19), head + e(.19), gap * .2, C.lime, -gap * .3); line(tail - z(.22), head + e(.22), gap * .1, C.orange, gap * .34);
+    } };
+  }
+};
+const film = name => {
+  const W = innerWidth, H = innerHeight, k = Math.min(devicePixelRatio || 1, phone ? 1.5 : 1), cv = document.createElement("canvas"), c = cv.getContext("2d");
+  cv.width = Math.round(W * k); cv.height = Math.round(H * k); cv.style.cssText = "position:absolute;inset:0;width:100%;height:100%"; c.scale(k, k); front.append(cv); front.style.zIndex = 10;
+  const f = scenes2d[name](c, W, H); let t0 = 0;
+  const step = now => { if (!cv.isConnected) return; if (!t0) t0 = now; const t = now - t0; if (t >= f.end) { cv.remove(); front.style.zIndex = ""; return; } c.clearRect(0, 0, W, H); f.draw(t); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+  root.style.setProperty("--sc", f.cover / 1000 + .03 + "s"); root.style.setProperty("--sw", f.open / 1000 + "s"); return f.open;
 };
 /* если первые переходы идут рывками, дальше обходимся без шлейфа из фото */
 const watch = () => {
@@ -177,14 +241,14 @@ const idle = window.requestIdleCallback || (f => setTimeout(f, 60));
 const ahead = s => [s.nextElementSibling, s.previousElementSibling].forEach(x => {
   if (!x || !x.matches(".scene")) return;
   idle(() => $$("img", x).forEach(i => { if (i.offsetParent === null) return; i.loading = "eager"; if (i.decode) i.decode().catch(() => {}); }));
-  const deep = x === s.nextElementSibling ? x : s; if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
+  const deep = x === s.nextElementSibling ? x : s; if (deep.matches(".who") && !P2) idle(mark); if (window.MMFlock && birds(deep)) { idle(() => MMFlock.prep(s)); idle(() => MMFlock.prep(x, key(deep) ? WORDS[key(deep)][ro() ? 1 : 0] : null, deep.dataset.bg)); }
 });
 addEventListener("scene-go", e => {
   const { from, to, dir } = e.detail;
-  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s");
+  timers.forEach(clearTimeout); timers = []; if (window.MMFlock) MMFlock.stop(); front.replaceChildren(); front.style.zIndex = ""; back.replaceChildren(); $$(".halves").forEach(x => x.replaceWith()); root.classList.remove("fx-on", "fx-w", "fx-s", "fx-m");
   const fl = dir ? swarm(from, to, dir) : 0; flown = !!fl; if (fl) { root.classList.add("fx-on", "fx-s"); wait = fl; if (seen++ < 2) watch(); return; }
   const k = dir ? kind(from, to, dir) : "";
-  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); wait = bands(k, dir > 0 ? to : from); header(wait); if (seen++ < 2) watch(); }
+  wait = 60; if (k) { root.classList.add("fx-on"); if (k === "words") root.classList.add("fx-w"); if (scenes2d[k]) { root.classList.add("fx-m"); wait = film(k); } else wait = bands(k, dir > 0 ? to : from); header(wait); if (seen++ < 2) watch(); }
 });
 addEventListener("scene", e => {
   const s = here = e.detail.el, next = s.nextElementSibling;
