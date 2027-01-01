@@ -321,7 +321,9 @@ addEventListener("scene", e => {
   if (!(root.classList.contains("fx-f") && s.matches(".trace")) && !(root.classList.contains("fx-r") && s.matches(".rest"))) fly(s, wait); flip(s, wait); if (s.id === "sale" && (e.detail.dir >= 0 || e.detail.far)) full(s, wait); if (s === hero && !flown) { if (hover && e.detail.dir < 0 && !e.detail.far) $("h1", hero).animate([{ transform: "scale(7)", opacity: 0 }, { opacity: 1, offset: .4 }, { transform: "none", opacity: 1 }], { duration: 800, delay: 120, easing: "cubic-bezier(.1,.6,.3,1)", fill: "backwards" }); else land(wait); }
 });
 
-addEventListener("mm-cut", e => slam(e.detail)); if (here && here.id === "sale") full(here, 0);
+addEventListener("mm-cut", e => slam(e.detail));
+/* листнули назад: половины возвращаются с краёв и снова складываются в «100%» */
+addEventListener("mm-join", e => { const box = full(e.detail, 0); if (box) $$(".half", box).forEach((d, i) => { d.getAnimations().forEach(q => q.cancel()); d.animate([{ transform: `translate3d(${(i ? 1 : -1) * innerWidth * 1.1}px,${i ? 5 : -5}%,0)` }, { transform: "none" }], { duration: 620, easing: OUT, fill: "backwards" }); }); }); if (here && here.id === "sale") full(here, 0);
 
 /* ---------- первое открытие ---------- */
 /* одна птица ведёт за собой «Спорт проще, когда ты», к ней со всех сторон слетается стая и собирается в «не один», потом появляется остальное */

@@ -1,6 +1,6 @@
 /* Участники: текст идёт блоками, и ведёт его только прокрутка. Одно движение колёсика или пальца = один блок целиком.
    «Знакомо?», «Выдохни», «Каждый оставляет свой след», вопросы: прочитанный блок уходит, на его место в центре приходит следующий.
-   «Кто такой резидент» и «−50%»: блоки добавляются и остаются. Назад всё то же самое в обратную сторону.
+   «Кто такой резидент» и «−50%»: блоки добавляются и остаются. Назад они так же по одному убираются.
    Сам по себе текст не появляется. Если файл не загрузился, сайт работает как обычный. */
 (() => {
 "use strict";
@@ -42,8 +42,8 @@ PLAN.forEach(([sel, swap, make]) => {
   const paint = k => { at = k; if (s.id === "sale") s.classList.toggle("full", k < 1); list.forEach((g, n) => g.forEach(x => { const on = swap ? n === k : n <= k; x.classList.toggle("was", !on && x.classList.contains("on")); x.classList.toggle("on", on); })); };
   /* шаг внутри слайда: вперёд и назад одинаково */
   s.turnStep = d => {
-    const k = at + d; if (k < 0 || k >= list.length || (!swap && d < 0)) return false;
-    s.style.setProperty("--bd", d); s.style.setProperty("--t1", swap ? ".1s" : "0s"); paint(k); if (s.id === "sale") { s.stepMs = k === 1 ? 1150 : 300; if (k === 1) dispatchEvent(new CustomEvent("mm-cut", { detail: s })); } return true;
+    const k = at + d; if (k < 0 || k >= list.length) return false;
+    s.style.setProperty("--bd", d); s.style.setProperty("--t1", swap ? ".1s" : "0s"); paint(k); if (s.id === "sale") { const cut = d > 0 ? k === 1 : k === 0; s.stepMs = cut ? (d > 0 ? 1150 : 700) : 300; if (cut) dispatchEvent(new CustomEvent(d > 0 ? "mm-cut" : "mm-join", { detail: s })); } return true;
   };
   addEventListener("scene", e => {
     if (e.detail.el !== s) return;
