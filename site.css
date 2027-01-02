@@ -895,8 +895,17 @@ html.bird,html.bird *{cursor:none!important}
 .join .plans small{display:block}
 /* окно согласия на запись визита */
 .again{display:inline-flex;margin-top:12px}
-.ck{position:fixed;z-index:58;left:0;right:0;bottom:0;min-height:calc(var(--ribbon,96px) + 2px);display:flex;align-items:center;justify-content:space-between;gap:12px 32px;padding:10px calc(var(--pad) + 30px) 10px var(--pad);padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--navy);color:var(--white);border-top:2px solid var(--lime);transform:translate3d(0,102%,0);transition:transform .7s var(--ease)}
+.ck{position:fixed;z-index:58;left:0;right:0;bottom:0;min-height:calc(var(--ribbon,96px) + 2px);display:flex;align-items:center;justify-content:space-between;gap:12px 32px;padding:10px calc(var(--pad) + 30px) 10px var(--pad);padding-bottom:max(10px,env(safe-area-inset-bottom));background:var(--lime);color:var(--navy);border-top:2px solid var(--navy);transform:translate3d(0,102%,0);transition:transform .7s var(--ease)}
 .ck.in{transform:none}.ck p{margin:0;font-size:17px;line-height:1.35}.ck p a{white-space:nowrap}.ck div{display:flex;align-items:center;gap:10px;flex:none}
 .ck .btn{min-height:48px;padding:10px 44px;font-size:15px}.ck .no{min-height:48px;padding:0 16px;font-size:16px;font-weight:600;text-decoration:underline;text-underline-offset:4px}.ck .no:focus-visible{outline:3px solid var(--orange);border-radius:12px}
 @media(max-width:759px){.ck{display:block;min-height:0;padding:9px 20px 8px;padding-bottom:max(8px,env(safe-area-inset-bottom))}.ck p{font-size:13.5px;line-height:1.3;text-wrap:balance}.ck div{margin-top:7px;gap:8px}.ck .btn{flex:1.7;min-height:44px;padding:8px 12px;font-size:14.5px}.ck .no{flex:1;min-height:44px;padding:0;font-size:15px}.cktall{--ribbon:106px}.ck{min-height:106px}.cked .stick{display:none}.cked #join .why li:last-child{display:none}}
 @media(max-width:759px) and (max-height:600px){.cktall body:not(.p2) .hero .cut img{transform:scale(.84);transform-origin:50% 100%}}
+/* полоса cookie яркая, «Принять» главная. Отказ остаётся видимым и читаемым: иначе согласие ненастоящее */
+.ck p{font-weight:600}.ck .btn{background:var(--blue);color:var(--white);min-height:54px;padding:10px 64px;font-size:17px}.ck .no{color:var(--navy)}
+.ck.in .btn{animation:ck 1s 1.6s 3 ease-in-out}@keyframes ck{50%{transform:scale(1.05)}}
+@media(hover:hover){.ck .btn:hover{background:var(--navy);color:var(--lime);animation:none}}
+@media(min-width:760px) and (max-width:1099px){.ck{padding-right:var(--pad);gap:12px 20px}.ck p{font-size:15.5px}.ck .btn{padding:10px 40px}}
+@media(min-width:760px) and (max-height:560px){.ck{padding-top:6px;padding-bottom:6px}.ck .btn,.ck .no{min-height:46px}}
+@media(max-width:759px){.ck .btn{flex:2.2;min-height:46px;padding:8px 12px;font-size:16.5px}}
+@media(prefers-reduced-motion:reduce){.ck.in .btn{animation:none}}
+@media(max-width:374px){.ck p{font-size:13px}.ck .no{font-size:14.5px}.cked #join .offer{padding-bottom:0}}

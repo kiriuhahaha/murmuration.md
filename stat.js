@@ -67,9 +67,9 @@ addEventListener("mm-text", () => { if (ph) ph.register({ "язык": root.lang 
 
 /* полоса согласия: выезжает вместе с лентой партнёров на первом экране и стоит на её месте, поэтому не закрывает текст и кнопки */
 const T = {
-  ru: ["Мы используем cookie для статистики и записи просмотра сайта.", "Принять", "Отклонить", "Подробнее"],
-  ro: ["Folosim cookie-uri pentru statistici și înregistrarea vizitelor.", "Accept", "Refuz", "Detalii"],
-  en: ["We use cookies for statistics and recording site visits.", "Accept", "Decline", "Details"]
+  ru: ["С cookie сайт станет лучше: статистика и запись просмотра.", "Принять", "Отклонить", "Подробнее"],
+  ro: ["Cookie-urile ajută site-ul: statistici și înregistrarea vizitei.", "Accept", "Refuz", "Detalii"],
+  en: ["Cookies help us make the site better: statistics and visit recording.", "Accept", "Decline", "Details"]
 };
 let box = null;
 const words = () => { if (!box) return; const t = T[root.lang] || T.ru; box.setAttribute("aria-label", "Cookie"); const p = box.querySelector("p"); p.textContent = t[0] + " "; p.append(Object.assign(document.createElement("a"), { href: "legal.html#privacy", textContent: t[3] })); const b = box.querySelectorAll("button"); b[0].textContent = t[1]; b[1].textContent = t[2]; };
