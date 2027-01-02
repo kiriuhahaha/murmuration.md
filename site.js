@@ -148,8 +148,8 @@ window.mmLater = (() => {
 
 /* ---------- RU / RO / EN ---------- */
 const say = (ru, ro, en) => ({ ro, en })[document.documentElement.lang] || ru;
-const nodes = $$("[data-ro]"), titles = { ru: document.title, ro: document.documentElement.dataset.titleRo, en: document.documentElement.dataset.titleEn };
-nodes.forEach(n => { n.dataset.ru = n.innerHTML; });
+const nodes = $$("[data-ro]"), titles = { ru: document.documentElement.dataset.titleRu || document.title, ro: document.documentElement.dataset.titleRo, en: document.documentElement.dataset.titleEn };
+nodes.forEach(n => { if (n.dataset.ru === undefined) n.dataset.ru = n.innerHTML; });
 /* сроки: блок с data-until="2027-01-11" в этот день сам исчезает */
 const expire = () => { const past = d => new Date() >= new Date(d + "T00:00:00"); $$("[data-until]").forEach(n => { n.hidden = past(n.dataset.until); }); $$("[data-from]").forEach(n => { n.hidden = !past(n.dataset.from); }); };
 expire();
@@ -352,7 +352,8 @@ if (deck) {
   /* у каждого слайда своя ссылка: адрес меняется, пока человек листает, его можно скопировать и отправить */
   /* на своём домене адрес понятный: murmuration.md/events, murmuration.md/partners/formats (файлы собирает pages.py). В копиях сайта: #events */
   const mine = /^(murmuration\.md|localhost)$/.test(location.hostname), biz = document.body.classList.contains("p2");
-  const address = s => { const q = new URLSearchParams(location.search); q.delete("v"); const t = q + "" ? "?" + q : ""; return mine ? (biz ? "/partners" : "") + (s.dataset.url ? "/" + s.dataset.url : biz ? "" : "/") + t : location.pathname + location.search + (s.id ? "#" + s.id : ""); };
+  /* /ro и /en: готовый перевод для поиска (seo.py). На первом экране адрес остаётся таким, дальше язык уходит в ?lang= */
+  const address = s => { const l = root.lang; if (mine && root.dataset.home) { if (!s.dataset.url && root.dataset.home.startsWith("/" + l)) return root.dataset.home; return (biz ? "/partners" : "") + (s.dataset.url ? "/" + s.dataset.url : biz ? "" : "/") + "?lang=" + l; } const q = new URLSearchParams(location.search); q.delete("v"); const t = q + "" ? "?" + q : ""; return mine ? (biz ? "/partners" : "") + (s.dataset.url ? "/" + s.dataset.url : biz ? "" : "/") + t : location.pathname + location.search + (s.id ? "#" + s.id : ""); };
   let link = 0; addEventListener("scene", () => { clearTimeout(link); link = setTimeout(() => { const a = address(scenes[at]); try { if (location.pathname + location.search + location.hash !== a) history.replaceState(null, "", a); } catch (e) {} }, 900); });
   const named = root.dataset.slide, first = byHash(location.hash) > -1 ? byHash(location.hash) : named ? scenes.findIndex(s => s.dataset.url === named) : 0;
   show(first > 0 ? first : 0, 0);
@@ -674,6 +675,7 @@ $$(".lang button").forEach(b => b.addEventListener("click", () => { setLang(b.da
 /* ссылка с ?lang=en или ?lang=ro сразу открывает сайт на этом языке */
 let saved; try { saved = localStorage.getItem("mm-lang"); } catch (e) {}
 const asked = new URLSearchParams(location.search).get("lang"); if (/^(ru|ro|en)$/.test(asked)) { saved = asked; try { localStorage.setItem("mm-lang", asked); } catch (e) {} }
+if (root.dataset.home && !asked) saved = root.lang;
 if (saved === "ro" || saved === "en") setLang(saved); else { split(); letters(); fit(); }
 if (document.fonts) document.fonts.ready.then(fit);
 /* общее фото у партнёров на телефоне: ноги людей выше заголовка, рука под шапкой. На снимке рука на .255 высоты, ноги на .692 */

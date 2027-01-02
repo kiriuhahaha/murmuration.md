@@ -918,3 +918,4 @@ html.bird,html.bird *{cursor:none!important}
 .contact .post{display:block;width:max-content;max-width:100%;font:700 20px/1.15 "Benzin",sans-serif;white-space:nowrap;margin-top:12px;padding:4px 0;text-decoration:underline;text-decoration-thickness:.06em;text-underline-offset:.18em}
 @media(max-width:374px){.contact .post{font-size:18px}}@media(min-width:760px){.contact .post{font-size:min(3.7vw,9vh);margin-top:min(2.2vh,20px)}}
 @media(hover:hover){.contact .post:hover{color:var(--blue)}}.vhint a{white-space:nowrap}
+.menu .mdir{color:var(--white)}.menu .mdir+.mlnk{margin-top:0;border-top:0;padding-top:0}
