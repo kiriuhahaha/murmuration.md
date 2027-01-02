@@ -368,7 +368,7 @@ const intro = async () => {
   play(man, [{ transform: "translate3d(0,34%,0)", opacity: 0 }, { opacity: 1, offset: .45 }, { transform: "none", opacity: 1 }], { duration: 900, delay: T + 60 });
   play(info, [{ transform: "translate3d(0,30px,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 650, delay: T + 240 });
   play(rib, [{ transform: "translate3d(0,100%,0)" }, { transform: "none" }], { duration: 700, delay: T + 330 });
-  [top, dots, $(".stick"), ...$$(".sky")].forEach(x => play(x, [{ opacity: 0, offset: 0 }], x.matches(".sky") ? { duration: 1900, delay: T + 380, easing: "ease-in-out" } : { duration: 450, delay: T + 380 }));
+  [top, dots, $(".stick")].forEach(x => play(x, [{ opacity: 0, offset: 0 }], { duration: 450, delay: T + 380 }));
   root.classList.remove("intro");
   dispatchEvent(new CustomEvent("mm-calm", { detail: T + 900 }));
   setTimeout(() => { if (over) return; keys.forEach(k => removeEventListener(k, skip)); over = true; done(); }, T + 1200);

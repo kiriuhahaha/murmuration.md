@@ -20,7 +20,7 @@ const swift = (c, w, edge) => {
 };
 const Flock = (cv, { TOUCH, CALM }, out) => {
 const ctx = cv.getContext("2d", TWO);
-let tone = "dark", raf = 0;
+let tone = "dark", raf = 0, vis = 0, aim = 1, span = 1600; /* vis: насколько стая видна. Тает и проявляется она здесь, в рисунке. Прозрачность самого холста не трогаем: из-за неё браузер заново раскладывал страницу и замирал в переходах на 0,7 секунды */
 const birds = [];
 let W = 0, H = 0, dpr = 1, time = 0, last = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0, pull = 0, pulled = -1e9;
 
@@ -131,7 +131,7 @@ const step = dt => {
 };
 const draw = () => {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-  const cols = COL[tone] || COL.dark, al = (ALPHA[tone] || .4) * (TOUCH ? (W < 700 ? .82 : 1) : .74); /* на телефоне текст стоит во всю ширину, поэтому стая бледнее */
+  const cols = COL[tone] || COL.dark, al = (ALPHA[tone] || .4) * (TOUCH ? (W < 700 ? .82 : 1) : .74) * vis * vis * (3 - 2 * vis); /* на телефоне текст стоит во всю ширину, поэтому стая бледнее */
   for (let d = 2; d >= 0; d--) for (let i = 0; i < n; i++) {
     const o = i * 3, zz = P[o + 2] / RZ, lay = zz > .45 ? 0 : zz > -.45 ? 1 : 2; if (lay !== d) continue;
     const b = birds[i], k = 1 + .3 * Math.max(-1.4, Math.min(1.4, zz)), x = P[o] + V[o] * acc + lx * 14 * k, y = P[o + 1] + V[o + 1] * acc + ly * 14 * k;
@@ -147,14 +147,16 @@ const paint = () => { draw(); if (out) out(); };
 const loop = now => {
   raf = requestAnimationFrame(loop);
   if (now - last < (TOUCH ? 30 : 11) || (out && out.busy)) return; /* на телефоне 30 кадров в секунду: беречь батарею; на экранах 144 Гц хватает 72 */
-  const dt = Math.min(2.4, (now - last) / 16.67); last = now;
-  if (now < hold) return;
+  const ms = now - last, dt = Math.min(2.4, ms / 16.67); last = now;
+  if (aim ? now < hold : !vis) return;
+  if (vis !== aim) vis = aim ? Math.min(1, vis + Math.min(50, ms) / span) : Math.max(0, vis - ms / span);
   step(dt); paint();
 };
 const run = show => { cancelAnimationFrame(raf); if (show) { last = performance.now(); raf = requestAnimationFrame(loop); } };
 return m => {
   if (m.size) resize(...m.size);
   if (m.tone) tone = m.tone;
+  if (m.fade) [aim, span] = m.fade;
   if (m.hold) hold = Math.max(hold, performance.now() + m.hold);
   if (m.draw) paint();
   if (m.at) { px = m.at[0]; py = m.at[1]; pulled = time; }
@@ -182,7 +184,7 @@ const TOUCH = !matchMedia("(hover:hover) and (pointer:fine)").matches, DECK = do
 const cv = document.createElement("canvas"); cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
 document.body.insertBefore(cv, document.querySelector("main"));
 const first = document.querySelector(".scene.on") || document.querySelector(".scene"), name = el => el.dataset.bg === "lime" ? "lime" : el.dataset.tone;
-let tone = first ? name(first) : "dark", until = 0, feed = null, back = 0, mx = 0, my = 0, queued = false;
+let tone = first ? name(first) : "dark", until = document.documentElement.classList.contains("intro") ? performance.now() + 3000 : 0, feed = null, back = 0, mx = 0, my = 0, queued = false;
 const send = m => { if (feed) feed(m); }, calm = ms => { until = Math.max(until, performance.now() + ms); send({ hold: ms }); };
 const start = f => { feed = f; f({ size: [innerWidth, innerHeight], tone, hold: Math.max(1, until - performance.now()), run: !document.hidden }); };
 const o = { TOUCH, CALM }, here = () => start(Flock(cv, o));
@@ -202,10 +204,10 @@ addEventListener("mm-calm", e => calm(e.detail)); /* карусель крути
 addEventListener("resize", () => send({ size: [innerWidth, innerHeight], draw: 1 }));
 /* при смене экрана стая тает и плавно появляется в цветах нового блока */
 addEventListener("scene", e => {
-  const next = name(e.detail.el); if (CALM) e.detail.el.prepend(cv); if (!e.detail.dir) { tone = next; send({ tone }); return; }
-  cv.classList.add("away"); calm(460);
+  const next = name(e.detail.el), crowd = e.detail.el.matches(".crowd"); /* там фото людей на весь экран: птицы поверх них не летают */ if (CALM) e.detail.el.prepend(cv); if (!e.detail.dir) { tone = next; send({ tone, fade: [crowd ? 0 : 1, 1500] }); return; }
+  send({ fade: [0, 230] }); calm(460);
   /* возвращаем стаю, только когда ленты уже ушли */
-  clearTimeout(back); back = setTimeout(() => { tone = next; send({ tone, draw: 1 }); cv.classList.remove("away"); }, until - performance.now() + 20);
+  clearTimeout(back); back = setTimeout(() => { tone = next; send({ tone, fade: [crowd ? 0 : 1, 1500] }); }, until - performance.now() + 20);
 });
 if (!TOUCH) addEventListener("pointermove", e => {
   mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5;
