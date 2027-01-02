@@ -19,7 +19,7 @@ const fps = ms => { if (ms > 30) slow++; };
 const set = ok => { if (state !== "wait") return; state = ok ? "ok" : "no"; known(ok); };
 const here = () => { /* без отдельного потока */
   const s = document.createElement("script"); s.src = "flock-gl.js"; s.onerror = () => set(false);
-  s.onload = () => { let F = null; try { F = window.FlockGL && FlockGL(cv, N, fps); if (F) F.warm(innerWidth, innerHeight, px()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m.w, m.h, m.px) : F.run(m); set(!!F); };
+  s.onload = async () => { let F = null; try { F = window.FlockGL && await FlockGL(cv, N, fps); if (F) F.warm(innerWidth, innerHeight, px()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m.w, m.h, m.px) : F.run(m); set(!!F); };
   document.head.append(s);
 };
 const start = () => {

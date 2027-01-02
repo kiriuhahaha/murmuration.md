@@ -36,10 +36,12 @@ void main(){
   vec2 w=abs(p-win.xy-win.zw*.5)-win.zw*.5+rad; float box=min(max(w.x,w.y),0.)+length(max(w,0.))-rad,o=cloth*(1.-smoothstep(-px*.5,px*.5,box));
   gl_FragColor=vec4(min(clamp(col.rgb,0.,1.),vec3(col.a)),col.a)*o;
 }`;
-self.MMSilk = cv => {
+/* видеокарта собирает программу в фоне: пока она не готова, не спрашиваем, иначе браузер замирает на треть секунды */
+const built = async (gl, list) => { const x = gl.getExtension("KHR_parallel_shader_compile"); if (!x) return; const t0 = Date.now(); while (Date.now() - t0 < 9000 && !gl.isContextLost() && !list.every(p => gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR))) await new Promise(r => setTimeout(r, 24)); };
+self.MMSilk = async cv => {
   const set = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, failIfMajorPerformanceCaveat: true }, two = cv.getContext("webgl2", set), gl = two || cv.getContext("webgl", set); if (!gl) return null;
   const pr = gl.createProgram(); [[gl.VERTEX_SHADER, VS], [gl.FRAGMENT_SHADER, FS]].forEach(([k, s]) => { const x = gl.createShader(k); gl.shaderSource(x, s); gl.compileShader(x); gl.attachShader(pr, x); });
-  gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
+  gl.linkProgram(pr); await built(gl, [pr]); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
   const U = {}; ["R", "S", "t", "n", "amp", "back", "fl", "win", "rad"].forEach(k => { U[k] = gl.getUniformLocation(pr, k); });
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW); const a = gl.getAttribLocation(pr, "a"); gl.enableVertexAttribArray(a); gl.vertexAttribPointer(a, 2, gl.FLOAT, false, 0, 0);
   gl.clearColor(0, 0, 0, 0); let raf = 0, low = 1; const clear = () => gl.clear(gl.COLOR_BUFFER_BIT), stop = () => { cancelAnimationFrame(raf); raf = 0; clear(); };
@@ -65,10 +67,10 @@ self.MMSilk = cv => {
 };
 if (typeof document === "undefined") {
   let F = null;
-  onmessage = e => {
+  onmessage = async e => {
     const m = e.data;
     if (m.ask) { let ok = false; try { ok = !!self.requestAnimationFrame && !!new OffscreenCanvas(1, 1).getContext("webgl"); } catch (x) {} postMessage({ can: ok }); }
-    else if (m.cv) { try { F = MMSilk(m.cv); if (F) F(m.m); } catch (x) { F = null; } postMessage({ ready: !!F }); }
+    else if (m.cv) { try { F = await MMSilk(m.cv); if (F) F(m.m); } catch (x) { F = null; } postMessage({ ready: !!F }); }
     else if (F) F(m);
   };
 }

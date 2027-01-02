@@ -160,11 +160,12 @@ const flag = (() => {
     const svg = $(".brand svg"), o = { n: phone ? 12 : 18, d: $("path", svg).getAttribute("d"), vb: svg.getAttribute("viewBox").split(" ").map(Number).slice(2), pic };
     const layer = add(document.body, {}, "fx flk"); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; layer.append(cv);
     const set = ok => { state = ok ? "ok" : "no"; };
-    const here = () => { const s = document.createElement("script"); s.src = "flag-gl.js"; s.onerror = () => set(false); s.onload = () => { let F = null; try { F = FlagGL(cv, o); if (F) F.warm(box()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m) : F.run(m); set(!!F); }; document.head.append(s); };
+    const here = () => { const s = document.createElement("script"); s.src = "flag-gl.js"; s.onerror = () => set(false); s.onload = async () => { let F = null; try { F = await FlagGL(cv, o); if (F) F.warm(box()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m) : F.run(m); set(!!F); }; document.head.append(s); };
     let w = null, given = false; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("flag-gl.js"); } catch (e) {} if (!w) return here();
     const bad = () => { if (given) return set(false); given = true; w.terminate(); here(); }, t = setTimeout(() => { if (!given) bad(); }, 2500);
     w.onerror = bad;
     w.onmessage = e => { const m = e.data; if (m.ready !== undefined) return set(m.ready); if (given) return; clearTimeout(t); if (!m.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); send = x => w.postMessage(x); w.postMessage({ cv: c, o, m: box() }, [c]); };
+    w.postMessage({ ask: 1 });
   };
   let hide = 0; const stop = () => { if (state !== "ok") return; clearTimeout(hide); send({ stop: 1 }); cv.style.visibility = "hidden"; };
   /* где на фото рука с лентами и какой длины связка */
@@ -190,7 +191,7 @@ const silk = (() => {
     if (state || lite || P2) return; const s = $(".scene.rest"), i = s && $(".pic", s); if (!i) return; state = "wait";
     try {
       const layer = add(document.body, {}, "fx flk"), set = ok => { state = ok ? "ok" : "no"; }, warm = Object.assign(plan(s, 0), { warm: 1 }); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; layer.append(cv);
-      const here = () => { const x = document.createElement("script"); x.src = "silk.js"; x.onerror = () => set(false); x.onload = () => { try { send = MMSilk(cv); if (send) send(warm); } catch (e) { send = null; } set(!!send); }; document.head.append(x); };
+      const here = () => { const x = document.createElement("script"); x.src = "silk.js"; x.onerror = () => set(false); x.onload = async () => { try { send = await MMSilk(cv); if (send) send(warm); } catch (e) { send = null; } set(!!send); }; document.head.append(x); };
       let w = null, given = false; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("silk.js"); } catch (e) {} if (!w) return here();
       const bad = () => { if (given) return set(false); given = true; w.terminate(); here(); }, t = setTimeout(() => { if (!given) bad(); }, 2500); w.onerror = bad;
       w.onmessage = e => { const q = e.data; if (q.ready !== undefined) return set(q.ready); if (given) return; clearTimeout(t); if (!q.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); send = x => w.postMessage(x); w.postMessage({ cv: c, m: warm }, [c]); };
@@ -236,7 +237,7 @@ const full = (s, wait) => {
   const box = add(p, {}, "halves"), parts = [0, 1].map(i => { const d = add(box, {}, "half h" + i); d.textContent = "100%"; return d; }), line = add(box, {}, "knife");
   box.setAttribute("aria-hidden", "true");
   parts.forEach(d => d.animate([{ transform: "translate3d(0,24%,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 480, delay: wait, easing: OUT, fill: "backwards" }));
-  line.style.transform = "scaleX(0)"; return box;
+  line.style.transform = "scaleX(0)"; line.style.visibility = "hidden"; return box;
 };
 const slam = s => {
   const p = $(".pct", s), t = p && $(".w>span", p); if (!t) return;
@@ -246,14 +247,14 @@ const slam = s => {
     const z = i ? 1 : -1;
     d.animate([{ transform: "none", easing: OUT }, { transform: `translate3d(${z * 5}%,${z * 5}%,0)`, offset: .3, easing: IN }, { transform: `translate3d(${z * far}px,${z * 5}%,0)` }], { duration: 760, delay: cutAt, fill: "forwards" });
   });
+  line.style.visibility = ""; box.classList.add("apart");
   line.animate([{ transform: "scaleX(0)", transformOrigin: "0 50%", easing: BOTH }, { transform: "scaleX(1)", transformOrigin: "0 50%", offset: .5 }, { transform: "scaleX(1)", transformOrigin: "100% 50%", offset: .51, easing: BOTH }, { transform: "scaleX(0)", transformOrigin: "100% 50%" }], { duration: 520, delay: cutAt - 220, fill: "both" });
-  t.animate([{ transform: "scaleY(0)" }, { transform: "scaleY(0)" }], { duration: cutAt + 470 });
-  t.animate([{ transform: "scaleY(0)", easing: OUT }, { transform: "none" }], { duration: 700, delay: cutAt + 470 });
-  /* «до 10 января» выпрыгивает следом буква за буквой из-под нижнего края строки */
+  t.animate([{ transform: "scale(.82)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 720, delay: cutAt + 430, easing: OUT, fill: "backwards" });
+  /* «до 10 января» проявляется следом буква за буквой: целиком, без линии, из-за которой они бы выезжали */
   const d = $(".till .w>span", s);
   if (d) {
     if (!d.firstElementChild) d.replaceChildren(...[...d.textContent].map(c => { const x = document.createElement("span"); x.className = "lt"; x.textContent = c; return x; }));
-    $$(".lt", d).forEach((x, i) => x.animate([{ transform: "translate3d(0,150%,0) rotate(9deg)" }, { transform: "translate3d(0,-7%,0) rotate(-1.5deg)", offset: .62 }, { transform: "none" }], { duration: 720, delay: cutAt + 640 + i * 38, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" }));
+    $$(".lt", d).forEach((x, i) => x.animate([{ transform: "translate3d(0,42%,0) rotate(5deg)", opacity: 0 }, { transform: "translate3d(0,-5%,0) rotate(-1deg)", opacity: 1, offset: .62 }, { transform: "none", opacity: 1 }], { duration: 760, delay: cutAt + 640 + i * 38, easing: "cubic-bezier(.2,.7,.3,1)", fill: "backwards" }));
   }
   later(() => box.replaceWith(), cutAt + 1200);
 };
@@ -335,7 +336,7 @@ addEventListener("scene", e => {
 
 addEventListener("mm-cut", e => slam(e.detail));
 /* листнули назад: половины возвращаются с краёв и снова складываются в «100%» */
-addEventListener("mm-join", e => { const box = full(e.detail, 0); if (box) $$(".half", box).forEach((d, i) => { d.getAnimations().forEach(q => q.cancel()); d.animate([{ transform: `translate3d(${(i ? 1 : -1) * innerWidth * 1.1}px,${i ? 5 : -5}%,0)` }, { transform: "none" }], { duration: 620, easing: OUT, fill: "backwards" }); }); }); if (here && here.id === "sale") full(here, 0);
+addEventListener("mm-join", e => { const box = full(e.detail, 0); if (box) { box.classList.add("apart"); setTimeout(() => box.classList.remove("apart"), 640); } if (box) $$(".half", box).forEach((d, i) => { d.getAnimations().forEach(q => q.cancel()); d.animate([{ transform: `translate3d(${(i ? 1 : -1) * innerWidth * 1.1}px,${i ? 5 : -5}%,0)` }, { transform: "none" }], { duration: 620, easing: OUT, fill: "backwards" }); }); }); if (here && here.id === "sale") full(here, 0);
 
 /* ---------- первое открытие ---------- */
 /* одна птица ведёт за собой «Спорт проще, когда ты», к ней со всех сторон слетается стая и собирается в «не один», потом появляется остальное */
@@ -363,7 +364,7 @@ const intro = async () => {
   play(man, [{ transform: "translate3d(0,34%,0)", opacity: 0 }, { opacity: 1, offset: .45 }, { transform: "none", opacity: 1 }], { duration: 900, delay: T + 60 });
   play(info, [{ transform: "translate3d(0,30px,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 650, delay: T + 240 });
   play(rib, [{ transform: "translate3d(0,100%,0)" }, { transform: "none" }], { duration: 700, delay: T + 330 });
-  [top, dots, $(".stick"), ...$$(".sky")].forEach(x => play(x, [{ opacity: 0, offset: 0 }], { duration: 450, delay: T + 380 }));
+  [top, dots, $(".stick"), ...$$(".sky")].forEach(x => play(x, [{ opacity: 0, offset: 0 }], x.matches(".sky") ? { duration: 1900, delay: T + 380, easing: "ease-in-out" } : { duration: 450, delay: T + 380 }));
   root.classList.remove("intro");
   dispatchEvent(new CustomEvent("mm-calm", { detail: T + 900 }));
   setTimeout(() => { keys.forEach(k => removeEventListener(k, skip)); over = true; }, T + 1200);

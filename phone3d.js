@@ -75,15 +75,17 @@ void main(){
 const STORY = 5, FRONT = -.34;   /* секунд на одну сторис; как телефон стоит сам: экраном к нам, чуть вполоборота */
 const clock = () => performance.timeOrigin + performance.now();
 /* o: { logo, shots: [картинки экрана], small, calm } */
-const Phone = (cv, o) => {
+/* видеокарта собирает программу в фоне: пока она не готова, не спрашиваем, иначе браузер замирает на треть секунды */
+const built = async (gl, list) => { const x = gl.getExtension("KHR_parallel_shader_compile"); if (!x) return; const t0 = Date.now(); while (Date.now() - t0 < 9000 && !gl.isContextLost() && !list.every(p => gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR))) await new Promise(r => setTimeout(r, 24)); };
+const Phone = async (cv, o) => {
   const gl = cv.getContext("webgl", { alpha: true, antialias: true, depth: true, failIfMajorPerformanceCaveat: true }); if (!gl) return null;
   const sh = (t, s) => { const x = gl.createShader(t); gl.shaderSource(x, s); gl.compileShader(x); return x; }, pr = gl.createProgram(), U = {}, small = o.small, calm = o.calm, [V, I] = model(), count = I.length;
-  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); ["p", "n", "m"].forEach((x, i) => gl.bindAttribLocation(pr, i, x)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS)); ["p", "n", "m"].forEach((x, i) => gl.bindAttribLocation(pr, i, x)); gl.linkProgram(pr); await built(gl, [pr]); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null; gl.useProgram(pr);
   ["M", "S", "O", "scr", "logo", "pg"].forEach(x => { U[x] = gl.getUniformLocation(pr, x); });
   gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
   [[3, 0], [3, 12], [1, 24]].forEach(([s, p], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, s, gl.FLOAT, false, 28, p); });
   const fine = gl.getExtension("EXT_texture_filter_anisotropic");
-  [o.logo, ...o.shots].forEach((src, u) => { gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 4); });
+  const pics = [o.logo, ...o.shots]; for (let u = 0; u < pics.length; u++) { const src = pics[u]; await new Promise(r => setTimeout(r, 40)); /* по одной, чтобы страница не замирала */ gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
   gl.uniform1i(U.logo, 0); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
   let shown = "", drawn = 0, raf = 0, t0 = 0, box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0, yaw = FRONT, tilt = .07, vel = 0, due = [0, 0], held = false, home = null, story = 0, age = 0; /* yaw, tilt: поворот и наклон, их меняет только рука. story, age: какая сторис и сколько она уже показана */
   const size = () => { const w = Math.max(1, Math.round(box[0] * box[2] * low)), h = Math.max(1, Math.round(box[1] * box[2] * low)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; shown = ""; } gl.viewport(0, 0, w, h); };
@@ -130,10 +132,10 @@ const Phone = (cv, o) => {
 /* ---------- отдельный поток ---------- */
 if (typeof document === "undefined") {
   let F = null;
-  onmessage = e => {
+  onmessage = async e => {
     const m = e.data;
     if (m.ask) { let ok = false; try { ok = !!self.requestAnimationFrame && !!new OffscreenCanvas(1, 1).getContext("webgl"); } catch (x) {} postMessage({ can: ok }); }
-    else if (m.cv) { try { F = Phone(m.cv, m.o); } catch (x) { F = null; } postMessage({ ready: !!F }); } else if (F) F(m);
+    else if (m.cv) { try { F = await Phone(m.cv, m.o); } catch (x) { F = null; } postMessage({ ready: !!F }); } else if (F) F(m);
   };
   return;
 }
@@ -177,11 +179,11 @@ const make = () => making || (making = (async () => {
   const all = async () => { const a = []; for (let i = 0; i < SAY.length; i++) { a.push(await screen(i, mark)); await new Promise(r => setTimeout(r, 90)); } return a; }, shots = await all();
   redo = () => all().then(a => send && send({ shots: a }));
   const o = { logo: await bitmap(mark("#000", .94)), shots, small, calm };
-  const here = () => { try { send = Phone(cv, o); } catch (e) { send = null; } };
+  const here = async () => { try { send = await Phone(cv, o); } catch (e) { send = null; } };
   let w = null; try { if (cv.transferControlToOffscreen && window.Worker && window.createImageBitmap) w = new Worker("phone3d.js"); } catch (e) {}
-  if (!w) here();
+  if (!w) await here();
   else await new Promise(done => {
-    let given = false; const bad = () => { if (!given) { given = true; w.terminate(); here(); } done(); }, t = setTimeout(bad, 2500); w.onerror = bad;
+    let given = false; const bad = () => { if (!given) { given = true; w.terminate(); here().then(done); } else done(); }, t = setTimeout(bad, 2500); w.onerror = bad;
     w.onmessage = e => { const m = e.data; if (m.ready !== undefined) { if (m.ready) send = x => w.postMessage(x); return done(); } if (given) return; clearTimeout(t); if (!m.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); w.postMessage({ cv: c, o }, [c]); };
     w.postMessage({ ask: 1 });
   });

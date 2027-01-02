@@ -37,11 +37,13 @@ const swift = (c, w) => { /* тот же стриж, что на фоне (birds
   c.quadraticCurveTo(.4, -.1, .5, 0); c.closePath(); c.fill();
 };
 /* cv: холст, N: сколько птиц, done(мс на кадр): вызывается в конце перехода. Возвращает null, если видеокарта не подошла */
-self.FlockGL = (cv, N, done) => {
+/* видеокарта собирает программу в фоне: пока она не готова, не спрашиваем, иначе браузер замирает на треть секунды */
+const built = async (gl, list) => { const x = gl.getExtension("KHR_parallel_shader_compile"); if (!x) return; const t0 = Date.now(); while (Date.now() - t0 < 9000 && !gl.isContextLost() && !list.every(p => gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR))) await new Promise(r => setTimeout(r, 24)); };
+self.FlockGL = async (cv, N, done) => {
   const o = { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, failIfMajorPerformanceCaveat: true }, gl = cv.getContext("webgl", o); if (!gl) return null;
   const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
   const pr = gl.createProgram(), NAMES = ["a", "b", "s", "ka", "kb"]; gl.attachShader(pr, sh(gl.VERTEX_SHADER, VS)); gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, FS));
-  NAMES.forEach((n, i) => gl.bindAttribLocation(pr, i, n)); gl.linkProgram(pr); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
+  NAMES.forEach((n, i) => gl.bindAttribLocation(pr, i, n)); gl.linkProgram(pr); await built(gl, [pr]); if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) return null;
   gl.useProgram(pr); const U = {}; ["R", "t", "px", "dir", "cut", "hub", "ra", "T", "f0", "f1", "f2"].forEach(n => { U[n] = gl.getUniformLocation(pr, n); });
   const s = new Float32Array(N * 4), g = () => (Math.random() + Math.random() + Math.random() - 1.5) * 1.5;
   for (let i = 0; i < N; i++) { s[i * 4] = i / N; s[i * 4 + 1] = g(); s[i * 4 + 2] = g(); s[i * 4 + 3] = Math.random(); }
@@ -80,10 +82,10 @@ self.FlockGL = (cv, N, done) => {
 };
 if (typeof document === "undefined") {
   let F = null;
-  onmessage = e => {
+  onmessage = async e => {
     const m = e.data;
     if (m.ask) { let ok = false; try { ok = !!self.requestAnimationFrame && !!new OffscreenCanvas(1, 1).getContext("webgl"); } catch (x) {} postMessage({ can: ok }); }
-    else if (m.cv) { try { F = FlockGL(m.cv, m.N, ms => postMessage({ ms })); if (F) F.warm(m.w, m.h, m.px); } catch (x) { F = null; } postMessage({ ready: !!F }); }
+    else if (m.cv) { try { F = await FlockGL(m.cv, m.N, ms => postMessage({ ms })); if (F) F.warm(m.w, m.h, m.px); } catch (x) { F = null; } postMessage({ ready: !!F }); }
     else if (F) m.stop ? F.stop() : m.warm ? F.warm(m.w, m.h, m.px) : F.run(m);
   };
 }

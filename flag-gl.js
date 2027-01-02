@@ -61,11 +61,15 @@ void main(){
 /* под лентами: то же место фото, но без лент, пока настоящие ещё не легли */
 const VP = `attribute vec2 a; uniform vec2 R; uniform vec3 P; varying vec2 v; void main(){ v=a; vec2 p=(P.xy+a*vec2(280.,620.)*P.z)/R; gl_Position=vec4(p.x*2.-1.,1.-p.y*2.,0.,1.); }`, FP = `precision mediump float; uniform sampler2D ph; uniform float o; varying vec2 v; void main(){ gl_FragColor=vec4(texture2D(ph,vec2((1.+clamp(v.x,.003,.997))/3.,v.y)).rgb*o,o); }`;
 /* o: { n: сколько лент, d: контур знака, vb: [ширина, высота], pic: img/lenty-gl.webp } */
-self.FlagGL = (cv, o) => {
+/* видеокарта собирает программу в фоне: пока она не готова, не спрашиваем, иначе браузер замирает на треть секунды */
+const built = async (gl, list) => { const x = gl.getExtension("KHR_parallel_shader_compile"); if (!x) return; const t0 = Date.now(); while (Date.now() - t0 < 9000 && !gl.isContextLost() && !list.every(p => gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR))) await new Promise(r => setTimeout(r, 24)); };
+self.FlagGL = async (cv, o) => {
   const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, stencil: false, failIfMajorPerformanceCaveat: true }); if (!gl) return null;
   const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
-  const prog = (v, f, at, un) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); at.forEach((x, i) => gl.bindAttribLocation(p, i, x)); gl.linkProgram(p); if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null; const u = {}; un.forEach(x => { u[x] = gl.getUniformLocation(p, x); }); return { p, u }; };
-  const A = prog(VS, FS, ["a", "s", "ln"], ["R", "G", "M", "P", "t", "n", "back", "T", "c0", "c1", "c2", "ink", "fade", "ph"]), B = prog(VP, FP, ["a"], ["R", "P", "o", "ph"]); if (!A || !B) return null;
+  const prog = (v, f, at) => { const p = gl.createProgram(); gl.attachShader(p, sh(gl.VERTEX_SHADER, v)); gl.attachShader(p, sh(gl.FRAGMENT_SHADER, f)); at.forEach((x, i) => gl.bindAttribLocation(p, i, x)); gl.linkProgram(p); return p; };
+  const names = (p, un) => { if (!gl.getProgramParameter(p, gl.LINK_STATUS)) return null; const u = {}; un.forEach(x => { u[x] = gl.getUniformLocation(p, x); }); return { p, u }; };
+  const PA = prog(VS, FS, ["a", "s", "ln"]), PB = prog(VP, FP, ["a"]); await built(gl, [PA, PB]);
+  const A = names(PA, ["R", "G", "M", "P", "t", "n", "back", "T", "c0", "c1", "c2", "ink", "fade", "ph"]), B = names(PB, ["R", "P", "o", "ph"]); if (!A || !B) return null;
   const pr = A.p, U = A.u; gl.useProgram(B.p); gl.uniform1i(B.u.ph, 1); gl.useProgram(pr); gl.uniform1i(U.ph, 1);
   /* точка и нормаль на ломаной, гладко */
   const on = (p, v) => { const n = (p.length - 1) / 2, x = v * (n - 1), i = Math.min(n - 2, Math.floor(x)), f = x - i, g = (j, c) => p[1 + Math.max(0, Math.min(n - 1, j)) * 2 + c], c = d => .5 * (2 * g(i, d) + (g(i + 1, d) - g(i - 1, d)) * f + (2 * g(i - 1, d) - 5 * g(i, d) + 4 * g(i + 1, d) - g(i + 2, d)) * f * f + (3 * g(i, d) - g(i - 1, d) - 3 * g(i + 1, d) + g(i + 2, d)) * f * f * f); return [c(0), c(1)]; };
@@ -106,10 +110,10 @@ self.FlagGL = (cv, o) => {
 };
 if (typeof document === "undefined") {
   let F = null;
-  onmessage = e => {
+  onmessage = async e => {
     const m = e.data;
     if (m.ask) { let ok = false; try { ok = !!self.requestAnimationFrame && !!self.Path2D && !!new OffscreenCanvas(1, 1).getContext("webgl"); } catch (x) {} postMessage({ can: ok }); }
-    else if (m.cv) { try { F = FlagGL(m.cv, m.o); if (F) F.warm(m.m); } catch (x) { F = null; } postMessage({ ready: !!F }); }
+    else if (m.cv) { try { F = await FlagGL(m.cv, m.o); if (F) F.warm(m.m); } catch (x) { F = null; } postMessage({ ready: !!F }); }
     else if (F) m.stop ? F.stop() : m.warm ? F.warm(m) : F.run(m);
   };
 }

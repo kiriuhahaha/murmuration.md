@@ -657,6 +657,15 @@ let saved; try { saved = localStorage.getItem("mm-lang"); } catch (e) {}
 const asked = new URLSearchParams(location.search).get("lang"); if (/^(ru|ro|en)$/.test(asked)) { saved = asked; try { localStorage.setItem("mm-lang", asked); } catch (e) {} }
 if (saved === "ro" || saved === "en") setLang(saved); else { split(); letters(); fit(); }
 if (document.fonts) document.fonts.ready.then(fit);
+/* общее фото у партнёров на телефоне: ноги людей выше заголовка, рука под шапкой. На снимке рука на .255 высоты, ноги на .692 */
+(() => {
+  const s = $(".crowd"), i = s && $(".film img", s), h = s && $("h2", s); if (!i) return;
+  const put = () => {
+    if (innerWidth > 759) return; const foot = h.offsetTop - 14, H = Math.round(Math.max((foot - 66) / .437, foot / .692, s.clientWidth * 2219 / 1500));
+    i.style.setProperty("--ct", Math.round(foot - H * .692) + "px"); i.style.setProperty("--ch", H + "px");
+  };
+  put(); addEventListener("resize", () => setTimeout(put, 200)); addEventListener("mm-text", () => setTimeout(put, 60)); if (document.fonts) document.fonts.ready.then(put);
+})();
 let fw = innerWidth, fh = innerHeight;
 addEventListener("resize", () => { if (innerWidth !== fw || Math.abs(innerHeight - fh) > 160 && !/INPUT/.test(document.activeElement.tagName)) { fw = innerWidth; fh = innerHeight; fit(); } });
 

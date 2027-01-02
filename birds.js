@@ -8,22 +8,22 @@ const COL = { dark: [L, O, B, O, L, B], blue: [L, O, L, O, O, L], light: [B, O, 
 const ALPHA = { dark: .46, blue: .56, light: .34, lime: .34, orange: .46 };
 /* Safari: холст в отдельном потоке рисует процессор, а не видеокарта. Он маленький, это дёшево, а движок Safari с таким холстом на видеокарте иногда роняет страницу */
 const SAFARI = /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent), TWO = { willReadFrequently: SAFARI };
-const FRAMES = 10, SIZE = 96, SOFT = [1.8, 3, 4.6]; /* близкие, средние, дальние */
-const Flock = (cv, { TOUCH, CALM }) => {
-const ctx = cv.getContext("2d", TWO);
-let tone = "dark", raf = 0;
-const birds = [];
-let W = 0, H = 0, dpr = 1, time = 0, last = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0, scare = 0;
-
+const FRAMES = 10, SIZE = 96, SOFT = [2.6, 4.2, 6]; /* близкие, средние, дальние: все мягкие, чтобы не спорить с текстом */
 /* силуэт стрижа сверху, клювом вправо. w: размах крыльев от 0 до 1 */
-const swift = (c, w) => {
+const swift = (c, w, edge) => {
   const y = .34 + .66 * w, t = -.3 - .5 * (1 - w);
   c.beginPath(); c.moveTo(.5, 0); c.quadraticCurveTo(.4, .085, .22, .09);
   c.bezierCurveTo(.2, .42 * y, .02, .8 * y, t, y); c.bezierCurveTo(-.12 + t * .2, .66 * y, -.06, .34 * y, -.12, .1);
   c.quadraticCurveTo(-.34, .075, -.74, .2); c.lineTo(-.5, 0); c.lineTo(-.74, -.2); c.quadraticCurveTo(-.34, -.075, -.12, -.1);
   c.bezierCurveTo(-.06, -.34 * y, -.12 + t * .2, -.66 * y, t, -y); c.bezierCurveTo(.02, -.8 * y, .2, -.42 * y, .22, -.09);
-  c.quadraticCurveTo(.4, -.085, .5, 0); c.closePath(); c.fill();
+  c.quadraticCurveTo(.4, -.085, .5, 0); c.closePath(); if (edge) c.stroke(); else c.fill();
 };
+const Flock = (cv, { TOUCH, CALM }) => {
+const ctx = cv.getContext("2d", TWO);
+let tone = "dark", raf = 0;
+const birds = [];
+let W = 0, H = 0, dpr = 1, time = 0, last = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0, pull = 0, pulled = -1e9;
+
 /* размытие через тень: работает и в Safari */
 const cache = {};
 const sheet = (col, soft) => cache[col + soft] || (cache[col + soft] = (() => {
@@ -72,10 +72,13 @@ const STEP = 1 / 30;
 const fly = () => {
   const t = time += STEP, h = STEP;
   /* куда тянет стаю: плавная дорога далеко от краёв экрана. Курс меняется не быстрее, чем могут повернуть птицы */
-  const gx = W * (.5 + (W < 700 ? .14 : .24) * Math.sin(t * .29) + .05 * Math.sin(t * .13 + 2)), gy = H * (.45 + .23 * Math.sin(t * .41 + 1.1)), gz = RZ * 1.3 * Math.sin(t * .53 + .5);
+  let gx = W * (.5 + (W < 700 ? .14 : .24) * Math.sin(t * .29) + .05 * Math.sin(t * .13 + 2)), gy = H * (.45 + .23 * Math.sin(t * .41 + 1.1)), gz = RZ * 1.3 * Math.sin(t * .53 + .5);
+  /* на компьютере стая слетается к курсору: кружит рядом с ним, а если он давно стоит, улетает по своей дороге */
+  pull += ((time - pulled < 7 ? 1 : 0) - pull) * (time - pulled < 7 ? .03 : .008);
+  if (pull > .01) { const kx = (px + .5) * W + RX * .35 * Math.sin(t * .9), ky = (py + .5) * H + RY * .5 * Math.cos(t * .7); gx += (Math.max(W * .1, Math.min(W * .9, kx)) - gx) * pull; gy += (Math.max(H * .14, Math.min(H * .86, ky)) - gy) * pull; }
   const see = V0 * 1.9; /* смотрит чуть вперёд, поэтому разворачивается до края, а не у него */
   let ex = gx - C[0] - D[0] * see, ey = gy - C[1] - D[1] * see, ez = gz - C[2] - D[2] * see; const el = Math.hypot(ex, ey, ez) || 1;
-  const out = Math.max(Math.abs((C[0] + D[0] * V0 * .8) / W - .5) - .24, Math.abs((C[1] + D[1] * V0 * .8) / H - .47) - .24, 0), w = h * Math.min(1.9, .35 + el / (W < 700 ? 200 : 420)) * (1 + out * 5); /* ближе к краю поворот круче */
+  const out = Math.max(Math.abs((C[0] + D[0] * V0 * .8) / W - .5) - .24, Math.abs((C[1] + D[1] * V0 * .8) / H - .47) - .24, 0) * (1 - .75 * pull), w = h * Math.min(1.9, .35 + el / (W < 700 ? 200 : 420)) * (1 + out * 5); /* ближе к краю поворот круче */
   ex /= el; ey /= el; ez /= el;
   D[0] += ex * w; D[1] += ey * w; D[2] += ez * w; const dl = Math.hypot(D[0], D[1], D[2]) || 1; D[0] /= dl; D[1] /= dl; D[2] /= dl;
   head = (head + 1) % PAST; log[head * 3] = D[0]; log[head * 3 + 1] = D[1]; log[head * 3 + 2] = D[2];
@@ -104,8 +107,8 @@ const fly = () => {
     if (e > .7) { const f = Math.min(1.8, e - .7) * V0 * 2.1 / e, a = lx2 * f, b = ly2 * f; X -= a * ct - b * st; Y -= a * st + b * ct; S -= lz2 * f; }
     /* внутренние потоки: стая перемешивается и тянется */
     X += V0 * .34 * Math.sin(dy * 1.7 / RY + t * .7); Y += V0 * .26 * Math.sin(dx * 2.3 / RX - t * .9); S += V0 * .26 * Math.sin((dx - dy) * 1.6 / RX + t * .6);
-    /* мышка для стаи как сокол: птицы расступаются вокруг неё */
-    if (scare > .01) { const a = x - mx, b = y - my, d = Math.hypot(a, b) || 1; if (d < 170) { const f = (1 - d / 170) * V0 * 5 * scare / d; X += a * f; Y += b * f; } }
+    /* ближние птицы тянутся к курсору, но не садятся на него */
+    if (pull > .05) { const a = mx - x, b = my - y, d = Math.hypot(a, b) || 1; if (d < 380) { const f = (d < 70 ? (d / 70 - 1) * 2.4 : .75 * (1 - d / 380)) * V0 * pull / d; X += a * f; Y += b * f; } }
     A[o] = X; A[o + 1] = Y; A[o + 2] = S; cx += x; cy += y; cz += z;
   }
   for (let i = 0; i < n; i++) {
@@ -114,7 +117,7 @@ const fly = () => {
     Z[i] += ((V[o] * y - V[o + 1] * x) / (V0 * V0 * h) - Z[i]) * .18; /* вираж: насколько резко птица поворачивает */
     V[o] = x; V[o + 1] = y; V[o + 2] = z; P[o] += x * h; P[o + 1] += y * h; P[o + 2] += z * h;
   }
-  C[0] = cx / n; C[1] = cy / n; C[2] = cz / n; scare *= .97;
+  C[0] = cx / n; C[1] = cy / n; C[2] = cz / n;
 };
 const step = dt => {
   lx += (px - lx) * .02 * dt; ly += (py - ly) * .02 * dt;
@@ -128,7 +131,7 @@ const step = dt => {
 };
 const draw = () => {
   ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, W, H);
-  const cols = COL[tone] || COL.dark, al = (ALPHA[tone] || .4) * (W < 700 ? .82 : 1); /* на телефоне текст стоит во всю ширину, поэтому стая бледнее */
+  const cols = COL[tone] || COL.dark, al = (ALPHA[tone] || .4) * (TOUCH ? (W < 700 ? .82 : 1) : .74); /* на телефоне текст стоит во всю ширину, поэтому стая бледнее */
   for (let d = 2; d >= 0; d--) for (let i = 0; i < n; i++) {
     const o = i * 3, zz = P[o + 2] / RZ, lay = zz > .45 ? 0 : zz > -.45 ? 1 : 2; if (lay !== d) continue;
     const b = birds[i], k = 1 + .3 * Math.max(-1.4, Math.min(1.4, zz)), x = P[o] + V[o] * acc + lx * 14 * k, y = P[o + 1] + V[o + 1] * acc + ly * 14 * k;
@@ -153,7 +156,7 @@ return m => {
   if (m.tone) tone = m.tone;
   if (m.hold) hold = Math.max(hold, performance.now() + m.hold);
   if (m.draw) draw();
-  if (m.at) { px = m.at[0]; py = m.at[1]; scare = Math.min(1, scare + m.at[2]); }
+  if (m.at) { px = m.at[0]; py = m.at[1]; pulled = time; }
   if (m.run !== undefined) run(m.run);
 };
 };
@@ -175,7 +178,7 @@ const TOUCH = !matchMedia("(hover:hover) and (pointer:fine)").matches, DECK = do
 const cv = document.createElement("canvas"); cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
 document.body.insertBefore(cv, document.querySelector("main"));
 const first = document.querySelector(".scene.on") || document.querySelector(".scene"), name = el => el.dataset.bg === "lime" ? "lime" : el.dataset.tone;
-let tone = first ? name(first) : "dark", until = 0, feed = null, back = 0, gone = 0, mx = 0, my = 0, fear = 0, queued = false;
+let tone = first ? name(first) : "dark", until = 0, feed = null, back = 0, gone = 0, mx = 0, my = 0, queued = false;
 const send = m => { if (feed) feed(m); }, calm = ms => { until = Math.max(until, performance.now() + ms); send({ hold: ms }); };
 const start = f => { feed = f; f({ size: [innerWidth, innerHeight], tone, hold: Math.max(1, until - performance.now()), run: !document.hidden }); };
 const o = { TOUCH, CALM }, here = () => start(Flock(cv, o));
@@ -189,18 +192,38 @@ else {
 document.addEventListener("visibilitychange", () => send({ run: !document.hidden }));
 addEventListener("mm-calm", e => calm(e.detail)); /* карусель крутится: телефон занят только ей */
 addEventListener("resize", () => send({ size: [innerWidth, innerHeight], draw: 1 }));
-/* при смене экрана стая на миг тает и появляется в цветах нового блока */
+/* при смене экрана стая тает и плавно появляется в цветах нового блока */
 addEventListener("scene", e => {
   const next = name(e.detail.el); if (CALM) e.detail.el.prepend(cv); if (!e.detail.dir) { tone = next; send({ tone }); return; }
-  cv.classList.add("away"); calm(380);
+  cv.classList.add("away"); calm(460);
   /* возвращаем стаю, только когда ленты уже ушли: под ними браузер ждёт невидимый холст и подвисает */
-  clearTimeout(gone); gone = setTimeout(() => { cv.style.display = "none"; }, 160);
+  clearTimeout(gone); gone = setTimeout(() => { cv.style.display = "none"; }, 260);
   clearTimeout(back); back = setTimeout(() => { tone = next; send({ tone, draw: 1 }); cv.style.display = ""; cv.getBoundingClientRect(); cv.classList.remove("away"); }, until - performance.now() + 20);
 });
 if (!TOUCH) addEventListener("pointermove", e => {
-  mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5; fear += Math.hypot(e.movementX || 0, e.movementY || 0) * .006;
-  if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; send({ at: [mx, my, Math.min(1, fear)] }); fear = 0; }); }
+  mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5;
+  if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; send({ at: [mx, my, 0] }); }); }
 }, { passive: true });
 if (!DECK) addEventListener("scroll", () => { for (const s of document.querySelectorAll(".scene")) { const r = s.getBoundingClientRect(); if (r.top < innerHeight / 2 && r.bottom > innerHeight / 2 && tone !== name(s)) { tone = name(s); send({ tone }); } } }, { passive: true });
+/* курсор на компьютере: одна из птиц. Это настоящий курсор системы, а не картинка поверх страницы, поэтому он никогда не отстаёт от руки.
+   Летит туда, куда ведут мышку, и машет крыльями; над кнопками и ссылками садится носом точно в цель */
+if (!TOUCH) (() => {
+  const S = 32, N = 24, k = devicePixelRatio > 1.2 ? 2 : 1, root = document.documentElement, made = {};
+  const paint = (a, w, size, hx, hy) => {
+    const c = document.createElement("canvas"); c.width = c.height = S * k; const x = c.getContext("2d"); x.scale(k, k); x.translate(hx, hy); x.rotate(a); x.scale(size, size); if (hx < S / 2) x.translate(-.5, 0);
+    x.strokeStyle = "#13162c"; x.lineWidth = 4.6 / size; x.lineJoin = "round"; swift(x, w, 1); x.fillStyle = L; swift(x, w); return c.toDataURL();
+  };
+  const css = (u, x, y, last) => (k > 1 ? `image-set(url(${u}) 2x)` : `url(${u})`) + ` ${x} ${y}, ${last}`;
+  const get = (q, w) => made[q * 3 + w] || (made[q * 3 + w] = (() => { const u = paint(q / N * Math.PI * 2, [.15, .55, .95][w], 14, S / 2, S / 2), i = new Image(); i.src = u; return css(u, S / 2, S / 2, "auto"); })());
+  const aim = css(paint(-Math.PI * .75, .55, 21, 3, 3), 3, 3, "pointer"); if (!CSS.supports("cursor", aim)) return;
+  root.style.setProperty("--aim", aim);
+  let q = 20, dx = 0, dy = 0, way = 0, was = "", at = 0;
+  const put = () => { const c = get(q, [0, 1, 2, 1][(way / 46 | 0) % 4]); if (c !== was) { was = c; root.style.cursor = c; } };
+  put(); let i = 0; const warm = () => { for (let j = 0; j < 4 && i < N * 3; j++, i++) get(i / 3 | 0, i % 3); if (i < N * 3) setTimeout(warm, 60); }; setTimeout(() => (window.mmLater || setTimeout)(warm), 4200);
+  addEventListener("pointermove", e => {
+    if (e.pointerType !== "mouse") return; const a = e.movementX || 0, b = e.movementY || 0; dx = dx * .8 + a; dy = dy * .8 + b; way += Math.hypot(a, b);
+    if (e.timeStamp - at < 40 || Math.hypot(dx, dy) < 5) return; at = e.timeStamp; q = (Math.round(Math.atan2(dy, dx) / (Math.PI * 2) * N) + N) % N; put();
+  }, { passive: true });
+})();
 if (CALM && first && DECK) first.prepend(cv); /* экраны партнёров непрозрачные: стая живёт внутри текущего экрана, под текстом */
 })();
