@@ -35,8 +35,9 @@ const start = () => {
 };
 
 /* что отмечаем: до какого слайда дошёл, какой формат выбрал, начал ли анкету, отправил ли */
+const NAMES = { familiar: "Знакомо?", relax: "Выдохни", who: "Кто такой резидент", residency: "Что есть у резидента", events: "Как это было", sale: "Скидка 50%", flag: "Флаг", mission: "Миссия", faq: "Вопросы", join: "Цены и анкета", results: "Партнёры: цифры", impression: "Партнёры: впечатление", package: "Партнёры: что получают", formats: "Партнёры: форматы", trend: "Партнёры: спорт становится трендом", contact: "Партнёры: контакты" };
 const far = new Set(); let last = "";
-addEventListener("scene", e => { const el = e.detail.el, id = el.id || (el.classList.contains("hero") ? "первый экран" : el.classList[1] || "слайд"); if (id === last) return; last = id; far.add(id); send("слайд", { "слайд": id, "номер": [...document.querySelectorAll(".scene")].indexOf(el) + 1, "увидел слайдов": far.size }); });
+addEventListener("scene", e => { const el = e.detail.el, id = NAMES[el.id] || el.id || (el.classList.contains("hero") ? "Первый экран" : "Слайд " + el.classList[1]); if (id === last) return; last = id; far.add(id); send("слайд", { "слайд": id, "номер": [...document.querySelectorAll(".scene")].indexOf(el) + 1, "увидел слайдов": far.size }); });
 document.addEventListener("change", e => { if (e.target.name === "plan") send("выбрал формат", { "месяцев": +e.target.value }); });
 let began = false; document.addEventListener("focusin", e => { if (!began && e.target.closest && e.target.closest(".apply")) { began = true; send("начал анкету"); } });
 addEventListener("mm-apply", e => { const d = e.detail; send(d.ok ? "отправил заявку" : "заявка не отправилась", { "формат": d.plan, "не хватает": d.why }); if (ph && d.ok) ph.setPersonProperties({ name: d.name, "формат": d.plan || "не выбран", "заявка": "да" }); });
