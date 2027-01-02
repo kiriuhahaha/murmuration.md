@@ -583,7 +583,7 @@ html[lang=ru] :is(.l-ro,.l-en),html[lang=ro] :is(.l-ru,.l-en),html[lang=en] :is(
 @media(max-width:339px){.trace.rest .pic{height:17vh}}
 @media(max-width:759px) and (min-height:681px){.trace.rest .pic{height:28vh}}
 @media(max-width:759px) and (min-height:681px) and (max-height:780px){.trace.rest .pic{height:24vh}}
-@media(max-width:759px){#residency .view{height:max(146px,min(50%,calc(100% - 462px)))}}
+@media(max-width:759px){#residency .view{height:max(146px,min(50%,calc(100% - 442px)))}}
 @media(min-width:760px) and (max-height:690px){.who .term{margin-top:6px}.who .pair .btn{margin-top:14px!important}.who .say{margin-top:8px}}@media(max-width:384px){.hero .acts{gap:12px}.hero .off50{font-size:14.5px}}
 /* активный отдых: что было приглушено, что здесь отдельным абзацем с чертой */
 .rest .say.was{font-weight:400}html:not(.deck) .rest .say.was{opacity:.84}.rest .say.hot{margin-top:18px}
@@ -592,7 +592,7 @@ html[lang=ru] :is(.l-ro,.l-en),html[lang=ro] :is(.l-ru,.l-en),html[lang=en] :is(
 @media(max-width:759px) and (max-height:680px){.rest .say.now{margin-top:12px;padding-left:12px}.trace.rest .pic{height:17vh}}
 @media(max-width:759px){.rest .say.hot{margin-top:12px}}@media(max-width:759px) and (min-height:681px) and (max-height:780px){.trace.rest .pic{height:20vh}}@media(max-width:339px){.trace.rest .pic{height:15vh}}
 /* игрок с мячом на телефоне: кадр шире, поэтому мяч и стопы видны целиком при любой высоте рамки */
-@media(max-width:759px){.view .solo img{object-position:50% 10%}.view picture:nth-child(3) img{object-position:50% 7%}}
+@media(max-width:759px){.view .solo img{object-position:50% 10%}.view picture:nth-child(3) img{object-position:50% 16%}}
 @media(min-width:760px) and (max-aspect-ratio:1/1){.view{top:auto;height:auto;aspect-ratio:.72}.view .solo img{object-position:92% 50%}}
 /* 31.12: комментарии, «отправить», «сохранить» */
 [data-do=save][aria-pressed=true] svg{fill:currentColor;animation:beat .4s var(--ease)}
