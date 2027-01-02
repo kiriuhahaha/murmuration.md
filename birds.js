@@ -18,7 +18,7 @@ const swift = (c, w, edge) => {
   c.bezierCurveTo(-.06, -.34 * y, -.12 + t * .2, -.66 * y, t, -y); c.bezierCurveTo(.02, -.8 * y, .2, -.42 * y, .22, -.09);
   c.quadraticCurveTo(.4, -.085, .5, 0); c.closePath(); if (edge) c.stroke(); else c.fill();
 };
-const Flock = (cv, { TOUCH, CALM }) => {
+const Flock = (cv, { TOUCH, CALM }, out) => {
 const ctx = cv.getContext("2d", TWO);
 let tone = "dark", raf = 0;
 const birds = [];
@@ -143,19 +143,20 @@ const draw = () => {
     ctx.drawImage(sheet(cols[b.ci], d), fr * SIZE, 0, SIZE, SIZE, -s / 2, -s / 2, s, s);
   }
 };
+const paint = () => { draw(); if (out) out(); };
 const loop = now => {
   raf = requestAnimationFrame(loop);
-  if (TOUCH && now - last < 30) return; /* на телефоне 30 кадров в секунду: беречь батарею */
+  if (now - last < (TOUCH ? 30 : 11) || (out && out.busy)) return; /* на телефоне 30 кадров в секунду: беречь батарею; на экранах 144 Гц хватает 72 */
   const dt = Math.min(2.4, (now - last) / 16.67); last = now;
   if (now < hold) return;
-  step(dt); draw();
+  step(dt); paint();
 };
 const run = show => { cancelAnimationFrame(raf); if (show) { last = performance.now(); raf = requestAnimationFrame(loop); } };
 return m => {
   if (m.size) resize(...m.size);
   if (m.tone) tone = m.tone;
   if (m.hold) hold = Math.max(hold, performance.now() + m.hold);
-  if (m.draw) draw();
+  if (m.draw) paint();
   if (m.at) { px = m.at[0]; py = m.at[1]; pulled = time; }
   if (m.run !== undefined) run(m.run);
 };
@@ -166,8 +167,11 @@ if (typeof document === "undefined") {
   let F = null;
   onmessage = e => {
     const m = e.data;
-    if (m.ask) { let ok = false; try { const c = new OffscreenCanvas(2, 2).getContext("2d", TWO); ok = !!self.requestAnimationFrame && !!c && "shadowBlur" in c; } catch (x) {} postMessage(ok); }
-    else if (m.cv) F = Flock(m.cv, m.o); else if (F) F(m);
+    if (m.ask) { let ok = false; try { const c = new OffscreenCanvas(2, 2).getContext("2d", TWO); ok = !!self.requestAnimationFrame && !!c && "shadowBlur" in c && !!OffscreenCanvas.prototype.transferToImageBitmap; } catch (x) {} postMessage(ok); }
+    else if (m.o) {
+      /* готовый кадр отдаём странице картинкой. Если холст принадлежит потоку, браузер в переходах ждёт от него кадра и замирает до секунды */
+      const cv = new OffscreenCanvas(2, 2), out = () => { const b = cv.transferToImageBitmap(); out.busy = true; postMessage({ b }, [b]); }; F = Flock(cv, m.o, out); F.out = out;
+    } else if (m.ok) { if (F) F.out.busy = false; } else if (F) F(m);
   };
   return;
 }
@@ -178,15 +182,19 @@ const TOUCH = !matchMedia("(hover:hover) and (pointer:fine)").matches, DECK = do
 const cv = document.createElement("canvas"); cv.className = "sky"; cv.setAttribute("aria-hidden", "true");
 document.body.insertBefore(cv, document.querySelector("main"));
 const first = document.querySelector(".scene.on") || document.querySelector(".scene"), name = el => el.dataset.bg === "lime" ? "lime" : el.dataset.tone;
-let tone = first ? name(first) : "dark", until = 0, feed = null, back = 0, gone = 0, mx = 0, my = 0, queued = false;
+let tone = first ? name(first) : "dark", until = 0, feed = null, back = 0, mx = 0, my = 0, queued = false;
 const send = m => { if (feed) feed(m); }, calm = ms => { until = Math.max(until, performance.now() + ms); send({ hold: ms }); };
 const start = f => { feed = f; f({ size: [innerWidth, innerHeight], tone, hold: Math.max(1, until - performance.now()), run: !document.hidden }); };
 const o = { TOUCH, CALM }, here = () => start(Flock(cv, o));
-let w = null; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("birds.js"); } catch (e) {}
+let w = null; try { if (window.OffscreenCanvas && window.ImageBitmapRenderingContext && window.Worker) w = new Worker((document.currentScript || {}).src || "birds.js"); } catch (e) {}
 if (!w) here();
 else {
   let done = false; const bad = () => { if (!done) { done = true; w.terminate(); here(); } }, t = setTimeout(bad, 2500); w.onerror = bad;
-  w.onmessage = e => { if (done) return; clearTimeout(t); if (!e.data) return bad(); done = true; const c = cv.transferControlToOffscreen(); w.postMessage({ cv: c, o }, [c]); start(m => w.postMessage(m)); };
+  let show = null;
+  w.onmessage = e => {
+    if (e.data && e.data.b) { if (cv.width !== e.data.b.width || cv.height !== e.data.b.height) { cv.width = e.data.b.width; cv.height = e.data.b.height; } show.transferFromImageBitmap(e.data.b); return w.postMessage({ ok: 1 }); }
+    if (done) return; clearTimeout(t); if (!e.data || !(show = cv.getContext("bitmaprenderer"))) return bad(); done = true; w.postMessage({ o }); start(m => w.postMessage(m));
+  };
   w.postMessage({ ask: 1 });
 }
 document.addEventListener("visibilitychange", () => send({ run: !document.hidden }));
@@ -196,9 +204,8 @@ addEventListener("resize", () => send({ size: [innerWidth, innerHeight], draw: 1
 addEventListener("scene", e => {
   const next = name(e.detail.el); if (CALM) e.detail.el.prepend(cv); if (!e.detail.dir) { tone = next; send({ tone }); return; }
   cv.classList.add("away"); calm(460);
-  /* возвращаем стаю, только когда ленты уже ушли: под ними браузер ждёт невидимый холст и подвисает */
-  clearTimeout(gone); gone = setTimeout(() => { cv.style.display = "none"; }, 260);
-  clearTimeout(back); back = setTimeout(() => { tone = next; send({ tone, draw: 1 }); cv.style.display = ""; cv.getBoundingClientRect(); cv.classList.remove("away"); }, until - performance.now() + 20);
+  /* возвращаем стаю, только когда ленты уже ушли */
+  clearTimeout(back); back = setTimeout(() => { tone = next; send({ tone, draw: 1 }); cv.classList.remove("away"); }, until - performance.now() + 20);
 });
 if (!TOUCH) addEventListener("pointermove", e => {
   mx = e.clientX / innerWidth - .5; my = e.clientY / innerHeight - .5;
