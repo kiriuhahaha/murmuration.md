@@ -205,25 +205,37 @@ if (!TOUCH) addEventListener("pointermove", e => {
   if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; send({ at: [mx, my, 0] }); }); }
 }, { passive: true });
 if (!DECK) addEventListener("scroll", () => { for (const s of document.querySelectorAll(".scene")) { const r = s.getBoundingClientRect(); if (r.top < innerHeight / 2 && r.bottom > innerHeight / 2 && tone !== name(s)) { tone = name(s); send({ tone }); } } }, { passive: true });
-/* курсор на компьютере: одна из птиц. Это настоящий курсор системы, а не картинка поверх страницы, поэтому он никогда не отстаёт от руки.
-   Летит туда, куда ведут мышку, и машет крыльями; над кнопками и ссылками садится носом точно в цель */
+/* курсор на компьютере: одна из птиц. Клюв точно там, куда показывает мышка, тело мягко доворачивается следом, крылья машут без рывков.
+   Меняются только сдвиг, поворот и масштаб готовой картинки, поэтому это почти ничего не стоит. Мышка стоит: птица складывается в планирование и расчёт засыпает */
 if (!TOUCH) (() => {
-  const S = 32, N = 24, k = devicePixelRatio > 1.2 ? 2 : 1, root = document.documentElement, made = {};
-  const paint = (a, w, size, hx, hy) => {
-    const c = document.createElement("canvas"); c.width = c.height = S * k; const x = c.getContext("2d", { willReadFrequently: true }); x.scale(k, k); x.translate(hx, hy); x.rotate(a); x.scale(size, size); if (hx < S / 2) x.translate(-.5, 0);
-    x.strokeStyle = "#13162c"; x.lineWidth = 4.6 / size; x.lineJoin = "round"; swift(x, w, 1); x.fillStyle = L; swift(x, w); return c.toDataURL();
+  const S = 84, K = 21, root = document.documentElement, q = Math.max(1, devicePixelRatio || 1) * 1.3, c = document.createElement("canvas"), x = c.getContext("2d"); if (!x) return;
+  c.width = c.height = Math.round(S * q); c.className = "me"; c.setAttribute("aria-hidden", "true"); x.scale(q, q); x.translate(S / 2, S / 2); x.scale(K, K); x.translate(-.5, 0); /* клюв в центре картинки */
+  x.strokeStyle = "#13162c"; x.lineWidth = 3.4 / K; x.lineJoin = "round"; swift(x, .9, 1); x.fillStyle = L; swift(x, .9);
+  const HOT = "a[href],button,summary,label,[role=button],.view", TYPE = "input:not([type=checkbox]):not([type=radio]),textarea,select";
+  let tx = 0, ty = 0, X = 0, Y = 0, ang = -2.1, want = -2.1, turn = 0, vx = 0, vy = 0, flap = 0, amp = 0, size = 1, hot = false, down = false, raf = 0, was = 0, moved = 0, live = false;
+  const frame = now => {
+    const dt = Math.min(.05, (now - was) / 1000) || .007, e = t => 1 - Math.exp(-dt / t); was = now;
+    X += (tx - X) * e(.022); Y += (ty - Y) * e(.022); vx *= Math.exp(-dt / .11); vy *= Math.exp(-dt / .11);
+    const sp = Math.hypot(vx, vy); if (hot) want = -Math.PI * .72; else if (sp > 9) want = Math.atan2(vy, vx);
+    /* поворот как на пружине без отскока: мягко набирает и мягко останавливается */
+    const d = Math.atan2(Math.sin(want - ang), Math.cos(want - ang)), w = hot ? 13 : 11; turn += (d * w * w - turn * 2 * w) * dt; ang += turn * dt;
+    amp += ((now - moved < 260 ? Math.min(1, .45 + sp / 90) : 0) - amp) * e(.28); flap += dt * (9 + 7 * amp); size += ((down ? .86 : hot ? 1.22 : 1) - size) * e(.1);
+    const wing = .9 - .3 * amp * (.5 - .5 * Math.cos(flap));
+    c.style.transform = `translate3d(${(X - S / 2).toFixed(2)}px,${(Y - S / 2).toFixed(2)}px,0) rotate(${ang.toFixed(4)}rad) scale(${size.toFixed(3)},${(size * wing).toFixed(3)})`;
+    raf = now - moved < 300 || amp > .004 || Math.abs(d) > .004 || Math.abs(turn) > .01 || Math.abs((down ? .86 : hot ? 1.22 : 1) - size) > .003 ? requestAnimationFrame(frame) : 0;
   };
-  const css = (u, x, y, last) => (k > 1 ? `image-set(url(${u}) 2x)` : `url(${u})`) + ` ${x} ${y}, ${last}`;
-  const get = (q, w) => made[q * 3 + w] || (made[q * 3 + w] = (() => { const u = paint(q / N * Math.PI * 2, [.15, .55, .95][w], 14, S / 2, S / 2), i = new Image(); i.src = u; return css(u, S / 2, S / 2, "auto"); })());
-  const aim = css(paint(-Math.PI * .75, .55, 21, 3, 3), 3, 3, "pointer"); if (!CSS.supports("cursor", aim)) return;
-  root.style.setProperty("--aim", aim);
-  let q = 20, dx = 0, dy = 0, way = 0, was = "", at = 0;
-  const put = () => { const c = get(q, [0, 1, 2, 1][(way / 46 | 0) % 4]); if (c !== was) { was = c; root.style.cursor = c; } };
-  put(); let i = 0; const warm = () => { for (let j = 0; j < 2 && i < N * 3; j++, i++) get(i / 3 | 0, i % 3); if (i < N * 3) setTimeout(warm, 60); }; setTimeout(() => (window.mmLater || setTimeout)(warm), 4200);
+  const wake = () => { if (!raf) { was = performance.now(); raf = requestAnimationFrame(frame); } };
+  const show = on => { if (live !== on) { live = on; c.classList.toggle("in", on); root.classList.toggle("bird", on); } };
+  const over = t => { const el = t && t.closest ? t : null; hot = !!(el && el.closest(HOT)); return !(el && el.closest(TYPE)); };
   addEventListener("pointermove", e => {
-    if (e.pointerType !== "mouse") return; const a = e.movementX || 0, b = e.movementY || 0; dx = dx * .8 + a; dy = dy * .8 + b; way += Math.hypot(a, b);
-    if (e.timeStamp - at < 40 || Math.hypot(dx, dy) < 5) return; at = e.timeStamp; q = (Math.round(Math.atan2(dy, dx) / (Math.PI * 2) * N) + N) % N; put();
+    if (e.pointerType !== "mouse") return show(false);
+    if (!c.isConnected) document.body.append(c);
+    if (!live) { X = e.clientX; Y = e.clientY; vx = vy = 0; } else { vx += e.clientX - tx; vy += e.clientY - ty; }
+    tx = e.clientX; ty = e.clientY; moved = performance.now(); show(over(e.target)); wake();
   }, { passive: true });
+  addEventListener("pointerdown", () => { down = true; wake(); }, { passive: true }); ["pointerup", "pointercancel"].forEach(k => addEventListener(k, () => { down = false; wake(); }, { passive: true }));
+  root.addEventListener("mouseleave", () => show(false)); addEventListener("blur", () => show(false));
+  addEventListener("scene", () => setTimeout(() => { if (live) { show(over(document.elementFromPoint(tx, ty))); wake(); } }, 900));
 })();
 if (CALM && first && DECK) first.prepend(cv); /* экраны партнёров непрозрачные: стая живёт внутри текущего экрана, под текстом */
 })();
