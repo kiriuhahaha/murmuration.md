@@ -706,6 +706,22 @@ $$(".viber, a.phone").forEach(a => {
   });
 });
 
+/* почта: нажал, и письмо открыто. Если на компьютере нет почтовой программы, адрес уже скопирован, а рядом есть кнопка Gmail */
+$$("a.post").forEach(a => {
+  const mail = "team@murmuration.md"; if (window.self !== window.top) { a.target = "_blank"; a.rel = "noopener"; }
+  const topic = () => say("Партнёрство с Murmuration", "Parteneriat cu Murmuration", "Partnership with Murmuration"), put = () => { a.href = `mailto:${mail}?subject=${encodeURIComponent(topic())}`; }; put(); addEventListener("mm-text", put);
+  if (!matchMedia("(hover:hover)").matches) return;
+  a.addEventListener("click", () => {
+    const hint = $(".vhint"); let ok = false, left = false; const gone = () => { left = true; }; addEventListener("blur", gone, { once: true });
+    try { navigator.clipboard.writeText(mail).then(() => { ok = true; }, () => {}); } catch (e) {}
+    setTimeout(() => {
+      removeEventListener("blur", gone); if (left || document.hidden) return;
+      hint.hidden = false; hint.textContent = (ok ? say("Письмо не открылось? Адрес скопирован.", "E-mailul nu s-a deschis? Adresa e copiată.", "The email didn't open? The address is copied.") : say("Письмо не открылось?", "E-mailul nu s-a deschis?", "The email didn't open?")) + " ";
+      hint.append(Object.assign(document.createElement("a"), { href: `https://mail.google.com/mail/?view=cm&fs=1&to=${mail}&su=${encodeURIComponent(topic())}`, target: "_blank", rel: "noopener", textContent: say("Написать через Gmail", "Scrieți prin Gmail", "Write in Gmail") }));
+    }, 1200);
+  });
+});
+
 /* заявка: сохраняется в таблицу и CRM (скрипт Google по адресу FORM), даже если человек потом не напишет.
    Пока FORM пустой или нет связи, открывается Telegram с готовым сообщением. */
 const FORM = "https://script.google.com/macros/s/AKfycbwmt47YoFkJq3TnF4zulcxiItllSZSX4Y2xCOZAw_TbSCdxqURuDvpqLBistgWMSaEw/exec", OWNER = "https://t.me/kiriuhahaha";
