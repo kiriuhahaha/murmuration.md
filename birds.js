@@ -212,7 +212,7 @@ if (!TOUCH) (() => {
   c.width = c.height = Math.round(S * q); c.className = "me"; c.setAttribute("aria-hidden", "true"); x.scale(q, q); x.translate(S / 2, S / 2); x.scale(K, K); x.translate(-.5, 0); /* клюв в центре картинки */
   x.strokeStyle = "#13162c"; x.lineWidth = 3.4 / K; x.lineJoin = "round"; swift(x, .9, 1); x.fillStyle = L; swift(x, .9);
   const HOT = "a[href],button,summary,label,[role=button]", TYPE = "input:not([type=checkbox]):not([type=radio]),textarea,select";
-  let tx = 0, ty = 0, X = 0, Y = 0, ang = -2.1, want = -2.1, turn = 0, vx = 0, vy = 0, flap = 0, amp = 0, size = 1, hot = false, down = false, raf = 0, was = 0, moved = 0, live = false;
+  let tx = 0, ty = 0, X = 0, Y = 0, ang = -2.1, want = -2.1, turn = 0, vx = 0, vy = 0, flap = 0, amp = 0, size = 1, hot = false, down = false, raf = 0, was = 0, moved = 0, live = false, open = false, seat = null;
   const frame = now => {
     const dt = Math.min(.05, (now - was) / 1000) || .007, e = t => 1 - Math.exp(-dt / t); was = now;
     X += (tx - X) * e(.022); Y += (ty - Y) * e(.022); vx *= Math.exp(-dt / .11); vy *= Math.exp(-dt / .11);
@@ -229,10 +229,13 @@ if (!TOUCH) (() => {
   const over = t => { const el = t && t.closest ? t : null; hot = !!(el && el.closest(HOT)); return !(el && el.closest(TYPE)); };
   addEventListener("pointermove", e => {
     if (e.pointerType !== "mouse") return show(false);
-    if (!c.isConnected) document.body.append(c);
+    if (!open) { seat = e.target; tx = e.clientX; ty = e.clientY; return; }
     if (!live) { X = e.clientX; Y = e.clientY; vx = vy = 0; } else { vx += e.clientX - tx; vy += e.clientY - ty; }
     tx = e.clientX; ty = e.clientY; moved = performance.now(); show(over(e.target)); wake();
   }, { passive: true });
+  /* пока сайт открывается, остаётся обычный курсор: он не зависит от загрузки. Птица садится на его место, когда вступление закончилось */
+  const begin = () => { if (open) return; open = true; document.body.append(c); setTimeout(() => { if (seat && !live) { X = tx; Y = ty; moved = performance.now(); show(over(document.elementFromPoint(tx, ty))); wake(); } }, 120); };
+  if (root.classList.contains("intro")) { addEventListener("mm-open", () => setTimeout(begin, 250), { once: true }); setTimeout(begin, 7000); } else if (document.readyState === "complete") setTimeout(begin, 1200); else addEventListener("load", () => setTimeout(begin, 1200), { once: true });
   addEventListener("pointerdown", () => { down = true; wake(); }, { passive: true }); ["pointerup", "pointercancel"].forEach(k => addEventListener(k, () => { down = false; wake(); }, { passive: true }));
   root.addEventListener("mouseleave", () => show(false)); addEventListener("blur", () => show(false));
   addEventListener("scene", () => setTimeout(() => { if (live) { show(over(document.elementFromPoint(tx, ty))); wake(); } }, 900));

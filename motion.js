@@ -343,15 +343,19 @@ addEventListener("mm-join", e => { const box = full(e.detail, 0); if (box) { box
 const SWIFT = "M50 0C46 8 34 11 22 11 20 42 2 80-30 100-18 66-6 34-12 12-34 9-60 14-74 22L-50 0-74-22C-60-14-34-9-12-12-6-34-18-66-30-100 2-80 20-42 22-11 34-11 46-8 50 0Z";
 const intro = async () => {
   const line = $(".k", hero), word = $(".giant", hero), man = $(".cut", hero), info = $(".foot-t", hero), rib = $(".ribbon", hero), top = $(".top"), dots = $(".dots"), all = [];
+  const done = () => { root.classList.remove("intro-go"); dispatchEvent(new Event("mm-open")); };
   let over = false; const keys = ["wheel", "touchstart", "pointerdown", "keydown"];
-  const skip = () => { if (over) return; over = true; keys.forEach(k => removeEventListener(k, skip)); root.classList.remove("intro"); all.forEach(a => { try { a.finish(); } catch (e) {} }); if (window.MMFlock) MMFlock.stop(); };
+  const skip = () => { if (over) return; over = true; keys.forEach(k => removeEventListener(k, skip)); root.classList.remove("intro"); all.forEach(a => { try { a.finish(); } catch (e) {} }); if (window.MMFlock) MMFlock.stop(); done(); };
   keys.forEach(k => addEventListener(k, skip, { passive: true })); addEventListener("scene-go", skip, { once: true });
   const pic = $("img", man), nap = ms => new Promise(r => setTimeout(r, ms));
   await Promise.race([Promise.all([document.fonts ? document.fonts.ready : 0, window.MMFlock ? MMFlock.ready : 0, pic.decode ? pic.decode().catch(() => {}) : 0]), nap(2200)]);
+  if (over) return;
+  /* всё тяжёлое делаем до начала, пока экран ещё пустой: буквы, точки стаи, холст. Сам первый экран уже нарисован почти прозрачным (.intro в site.css), поэтому вступление только двигает готовое */
+  if (!line.firstElementChild) line.innerHTML = line.textContent.split(/( )/).map(t => t === " " ? " " : `<span class="wd">${t}</span>`).join("");
+  root.classList.add("intro-go"); if (window.MMFlock) { MMFlock.prep(hero); MMFlock.wake(); } await nap(260);
   /* ждём, пока браузер закончит загрузку и кадры пойдут ровно, но не дольше секунды */
   await new Promise(r => { const t0 = performance.now(); let p = t0, ok = 0; const f = () => { const n = performance.now(); ok = n - p < 26 ? ok + 1 : 0; p = n; ok > 7 || n - t0 > 1000 ? r() : requestAnimationFrame(f); }; requestAnimationFrame(f); }); if (over) return;
   const play = (el, k, o) => { if (el) all.push(el.animate(k, Object.assign({ easing: OUT, fill: "backwards" }, o))); };
-  if (!line.firstElementChild) line.innerHTML = line.textContent.split(/( )/).map(t => t === " " ? " " : `<span class="wd">${t}</span>`).join("");
   const ready = window.MMFlock ? MMFlock.gather(hero, .5) : 0, T = (ready || .95) * 1000, r = line.getBoundingClientRect(), wd = $$(".wd", line);
   wd.forEach((x, i) => play(x, [{ transform: "translate3d(-.5em,.9em,0) rotate(6deg)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 560, delay: 170 + i * 620 / wd.length }));
   const far = Math.min(innerWidth * .9, $$(".wd", line).pop().getBoundingClientRect().right), s = phone ? 46 : 78, b = add(front, { left: 0, top: r.top + r.height / 2 - s / 2 + "px", width: s + "px", height: s + "px" }, "lone");
@@ -367,7 +371,7 @@ const intro = async () => {
   [top, dots, $(".stick"), ...$$(".sky")].forEach(x => play(x, [{ opacity: 0, offset: 0 }], x.matches(".sky") ? { duration: 1900, delay: T + 380, easing: "ease-in-out" } : { duration: 450, delay: T + 380 }));
   root.classList.remove("intro");
   dispatchEvent(new CustomEvent("mm-calm", { detail: T + 900 }));
-  setTimeout(() => { keys.forEach(k => removeEventListener(k, skip)); over = true; }, T + 1200);
+  setTimeout(() => { if (over) return; keys.forEach(k => removeEventListener(k, skip)); over = true; done(); }, T + 1200);
 };
 if (here === hero && !P2 && root.classList.contains("intro")) intro(); else { root.classList.remove("intro"); if (here === hero && !P2) land(0); }
 if (here) setTimeout(() => ahead(here), 3200);

@@ -118,5 +118,5 @@ const gather = (s, from) => {
   fire({ dir: 1, fly, pts: [{ f, c: B.c, size: B.size * .7 }, B], legs: [{ T: [from, from + .3, from + .75, from + 1.2], hub: .62 }], mid: 9, end: from + 1.6 });
   return from + 1.2;
 };
-window.MMFlock = { go, stop, gather, ready, can, prep: (s, words, tone) => { if (can()) { heading(s); if (words) phraseOf(words, tone); } } };
+window.MMFlock = { wake: () => { if (can()) cv.style.visibility = "visible"; }, go, stop, gather, ready, can, prep: (s, words, tone) => { if (can()) { heading(s); if (words) phraseOf(words, tone); } } };
 })();

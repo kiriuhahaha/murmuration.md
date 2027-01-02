@@ -333,6 +333,8 @@ if (deck) {
   const byHash = h => scenes.findIndex(s => "#" + s.id === h);
   document.addEventListener("click", e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; const i = byHash(a.getAttribute("href")); if (i > -1) { e.preventDefault(); visit(i); } });
   addEventListener("hashchange", () => { const i = byHash(location.hash); if (i > -1) visit(i); });
+  /* у каждого слайда своя ссылка: адрес меняется, пока человек листает, его можно скопировать и отправить */
+  let link = 0; addEventListener("scene", () => { clearTimeout(link); link = setTimeout(() => { const id = scenes[at].id; try { if (location.hash !== (id ? "#" + id : "")) history.replaceState(null, "", location.pathname + location.search + (id ? "#" + id : "")); } catch (e) {} }, 900); });
   const first = byHash(location.hash);
   show(first > 0 ? first : 0, 0);
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("still")));
@@ -412,7 +414,7 @@ if (deck) {
       c.drawImage(im, (W - im.naturalWidth * z) * px, (H - im.naturalHeight * z) * py, im.naturalWidth * z, im.naturalHeight * z); if (!cv.parentNode) q.append(cv); q.classList.add("drawn");
     };
     let later = 0; const all = () => view.forEach((q, n) => { const im = $("img", q); (im.decode ? im.decode().catch(() => {}) : Promise.resolve()).then(() => mmLater(() => draw(q))); });
-    view.forEach(q => { $("img", q).addEventListener("load", () => draw(q)); });
+    view.forEach(q => { $("img", q).addEventListener("load", () => mmLater(() => draw(q))); });
     addEventListener("resize", () => { clearTimeout(later); later = setTimeout(all, 300); }); if (document.readyState === "complete") setTimeout(all, 1200); else addEventListener("load", () => setTimeout(all, 1200));
     bars.innerHTML = li.map((x, n) => `<button type="button" aria-label="${n + 1}"><i></i></button>`).join("");
     /* полоски: сами идут ровно; если листает человек, полоска мягко доезжает с того места, где была, и следующая подхватывает движение */

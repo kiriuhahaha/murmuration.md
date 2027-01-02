@@ -673,7 +673,8 @@ html[lang=ru] :is(.l-ro,.l-en),html[lang=ro] :is(.l-ru,.l-en),html[lang=en] :is(
 .deck .w::after{display:none!important}.deck .fx.back:empty,.deck .fx.front-l:empty{display:none}
 .fx.flk{z-index:10}.fx .swarm{visibility:hidden}.fx .sharp{top:auto;right:auto;bottom:auto;left:auto}
 /* первое открытие: пока слова собираются, остального не видно (motion.js) */
-.intro .top,.intro .dots,.intro .hero>*,.intro .stick,.intro .sky{opacity:0!important}
+/* почти прозрачно, а не совсем: браузер успевает нарисовать первый экран заранее */
+.intro .top,.intro .dots,.intro .hero>*,.intro .stick{opacity:.003!important}.intro .sky{opacity:0!important}.intro-go .hero>*{will-change:transform,opacity}.intro-go .hero .wd{will-change:transform,opacity}
 .wd{display:inline-block;white-space:pre}.lone{position:absolute;will-change:transform}.lone svg{display:block;width:100%;height:100%;fill:var(--lime)}
 /* полный экран: соседние ролики и публикации видны по краям */
 .vbox{overflow:hidden;touch-action:none;-webkit-user-select:none;user-select:none}.vs{position:absolute;top:0;right:0;bottom:0;left:0;display:grid;place-items:center;pointer-events:none;will-change:transform;transition:transform .42s cubic-bezier(.2,.75,.2,1)}
