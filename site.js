@@ -151,7 +151,7 @@ const say = (ru, ro, en) => ({ ro, en })[document.documentElement.lang] || ru;
 const nodes = $$("[data-ro]"), titles = { ru: document.title, ro: document.documentElement.dataset.titleRo, en: document.documentElement.dataset.titleEn };
 nodes.forEach(n => { n.dataset.ru = n.innerHTML; });
 /* сроки: блок с data-until="2027-01-11" в этот день сам исчезает */
-const expire = () => $$("[data-until]").forEach(n => { n.hidden = new Date() >= new Date(n.dataset.until + "T00:00:00"); });
+const expire = () => { const past = d => new Date() >= new Date(d + "T00:00:00"); $$("[data-until]").forEach(n => { n.hidden = past(n.dataset.until); }); $$("[data-from]").forEach(n => { n.hidden = !past(n.dataset.from); }); };
 expire();
 $$(".scene[hidden]").forEach(s => s.remove());
 /* сколько дней осталось до конца скидки */
@@ -691,16 +691,25 @@ $$(".viber, a.phone").forEach(a => {
    Пока FORM пустой или нет связи, открывается Telegram с готовым сообщением. */
 const FORM = "https://script.google.com/macros/s/AKfycbwmt47YoFkJq3TnF4zulcxiItllSZSX4Y2xCOZAw_TbSCdxqURuDvpqLBistgWMSaEw/exec", OWNER = "https://t.me/kiriuhahaha";
 const form = $(".apply");
+/* формат на 1, 3 или 6 месяцев. На телефоне последний слайд в два шага: сначала цены, потом анкета (листается, как всё остальное) */
+const planNow = lang => { const r = $('[name="plan"]:checked'); if (!r) return ""; const m = r.nextElementSibling, i = $("i", m); return (lang ? i.dataset[lang].replace(/&nbsp;/g, " ") : i.textContent) + ", " + $("b:not([hidden])", m).textContent; };
+if (form) {
+  const s = form.closest(".scene"), small = matchMedia("(max-width:759px)"), step = on => { s.classList.toggle("step2", on); s.scrollTop = 0; };
+  const mine = () => { const t = planNow(); $(".mine b", form).textContent = t; $(".mine", form).hidden = !t; };
+  $$('[name="plan"]').forEach(r => r.addEventListener("change", mine)); addEventListener("mm-text", mine); mine();
+  s.turnStep = d => { if (!small.matches || s.classList.contains("step2") === d > 0) return false; step(d > 0); return true; };
+  $(".to-form").addEventListener("click", () => step(true)); $(".mine button", form).addEventListener("click", () => step(false));
+}
 if (form) form.addEventListener("submit", async e => {
-  e.preventDefault(); const btn = $("button", form); if (btn.disabled) return;
+  e.preventDefault(); const btn = $("[type=submit]", form); if (btn.disabled) return;
   const d = Object.fromEntries(new FormData(form)), picked = $$("input:checked", form), why = picked.map(x => x.nextElementSibling.textContent).join(", "), done = $(".done"), name = btn.textContent;
-  const text = `${say("Привет. Хочу стать резидентом Murmuration", "Salut. Vreau să devin rezident Murmuration", "Hi. I'd like to become a Murmuration resident")}\n${say("Имя", "Nume", "Name")}: ${d.name}\n${say("Контакт", "Contact", "Contact")}: ${d.contact}${why ? `\n${say("Не хватает", "Mi-ar prinde bine", "What I'm missing")}: ${why}` : ""}`;
+  const text = `${say("Привет. Хочу стать резидентом Murmuration", "Salut. Vreau să devin rezident Murmuration", "Hi. I'd like to become a Murmuration resident")}\n${say("Имя", "Nume", "Name")}: ${d.name}\n${say("Контакт", "Contact", "Contact")}: ${d.contact}${planNow() ? `\n${say("Формат", "Format", "Format")}: ${planNow()}` : ""}${why ? `\n${say("Не хватает", "Mi-ar prinde bine", "What I'm missing")}: ${why}` : ""}`;
   const full = OWNER + "?text=" + encodeURIComponent(text);
   const link = (say, label) => { done.textContent = say + " "; done.append(Object.assign(document.createElement("a"), { href: full, target: "_blank", rel: "noopener", textContent: label })); form.hidden = true; done.hidden = false; };
   if (!FORM) { link(say("Сообщение готово в Telegram. Осталось нажать «Отправить».", "Mesajul e gata în Telegram. Mai rămâne să apeși «Trimite».", "Your message is ready in Telegram. Just press “Send”."), say("Открыть Telegram", "Deschide Telegram", "Open Telegram")); window.open(full, "_blank", "noopener"); return; }
   btn.disabled = true; btn.textContent = say("Отправляем", "Se trimite", "Sending");
   let ok = false; const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
-  try { const r = await fetch(FORM, { method: "POST", body: JSON.stringify({ name: d.name, contact: d.contact, why: picked.map(x => x.value).join(", "), lang: document.documentElement.lang, site: d.site }), signal: stop.signal }); ok = (await r.json()).ok === true; } catch (err) {}
+  try { const r = await fetch(FORM, { method: "POST", body: JSON.stringify({ name: d.name, contact: d.contact, why: (picked.map(x => x.value).join(", ") || (planNow() ? "не отметил(а)" : "")) + (planNow() ? ". Формат: " + planNow("ru") : ""), lang: document.documentElement.lang, site: d.site }), signal: stop.signal }); ok = (await r.json()).ok === true; } catch (err) {}
   clearTimeout(t); btn.disabled = false; btn.textContent = name;
   if (ok) link(say("Заявка у нас. Скоро напишем.", "Am primit cererea. Îți scriem în curând.", "We got your application. We'll write to you soon."), say("Написать первым в Telegram", "Scrie-ne primul în Telegram", "Write to us first on Telegram"));
   else link(say("Заявка не сохранилась. Отправь её в Telegram.", "Cererea nu s-a salvat. Trimite-o prin Telegram.", "Your application wasn't saved. Send it on Telegram."), say("Открыть Telegram", "Deschide Telegram", "Open Telegram"));

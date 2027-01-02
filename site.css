@@ -859,3 +859,37 @@ html.bird,html.bird *{cursor:none!important}
 .goals b{display:block;font:700 19px/1.2 "Benzin",sans-serif;text-wrap:balance}.goals span{display:block;font-size:18px;line-height:1.38;font-weight:600;max-width:22em;margin:12px auto 0;text-wrap:balance}
 .deck .one.aim>.stage{flex:0 0 auto;margin-top:5vh;align-items:start}
 @media(min-width:760px){.aim .kick{font-size:clamp(20px,min(1.9vw,3.4vh),36px)}.aim h2{font-size:min(5.8vw,11.5vh);margin-top:2vh}.goals b{font-size:clamp(22px,min(2.5vw,4.6vh),52px)}.goals span{font-size:clamp(18px,min(1.9vw,3.5vh),38px);max-width:28em;margin-top:1.8vh}.deck .one.aim>.stage{margin-top:6.5vh}}
+/* последний слайд: формат на 1, 3 или 6 месяцев, скидка и продление. На телефоне два шага: цены, потом анкета */
+.offer fieldset{border:0;min-width:0}.offer legend{font-weight:600;font-size:16px;margin-bottom:8px}
+.cutp{font:700 21px/1.15 "Benzin",sans-serif;color:var(--lime);margin-bottom:14px}
+.plans{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.plans label{position:relative;cursor:pointer}.plans input{position:absolute;opacity:0;top:0;left:0;width:100%;height:100%;cursor:pointer}
+.plans label>span{display:grid;justify-items:start;align-content:start;gap:5px;height:100%;padding:12px 10px 11px;border-radius:16px;box-shadow:inset 0 0 0 2px currentColor;transition:background .2s,color .2s,box-shadow .2s,transform .3s var(--ease)}
+.plans i{font-style:normal;font-weight:700;font-size:14.5px;line-height:1.2}.plans b{font:700 25px/1 "Benzin",sans-serif;white-space:nowrap}
+.plans s{font-weight:600;font-size:15px;line-height:1;opacity:.85}.plans small{font-size:11.5px;line-height:1.2;font-weight:600}
+.plans input:checked+span{background:var(--lime);color:var(--navy);box-shadow:none}.plans input:active+span{transform:scale(.95)}
+.plans input:focus-visible+span{outline:3px solid var(--orange);outline-offset:3px}
+@media(hover:hover){.plans input:hover:not(:checked)+span{background:var(--white);color:var(--blue);box-shadow:none}}
+.why{list-style:none;padding:0;margin:14px 0 0}.why li{position:relative;padding-left:20px;font-size:15.5px;line-height:1.32;font-weight:600}.why li+li{margin-top:7px}
+.why li::before{content:"";position:absolute;left:0;top:.42em;width:9px;height:9px;border-radius:50%;background:var(--lime)}
+.offer .btn{width:100%;margin-top:16px}.mine{display:none}
+@media(max-width:759px){
+  .join:not(.step2) .apply,.join:not(.step2) .ask,.join:not(.step2) .done,.join.step2 .offer,.join.step2 .age{display:none}
+  .join .offer .btn{min-height:56px}
+  .join.step2 .mine:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:12px;font-size:15.5px;line-height:1.2;color:var(--lime)}
+  .mine button{border:0;background:none;color:var(--white);font:inherit;font-size:14px;text-decoration:underline;text-underline-offset:4px;padding:6px 0;cursor:pointer}
+  .join .in{animation:none}.join.step2 .apply,.join:not(.step2) .offer{animation:stepin .34s var(--ease)}
+  @keyframes stepin{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+}
+@media(max-width:759px) and (max-height:600px){.cutp{font-size:18px;margin-bottom:8px}.offer legend{margin-bottom:5px}.plans label>span{padding:9px 8px;gap:3px}.plans b{font-size:21px}.plans i{font-size:13px}.plans small{font-size:10.5px}.why{margin-top:9px}.why li{font-size:13.5px;line-height:1.25}.why li+li{margin-top:4px}.join .offer .btn{min-height:46px;margin-top:10px}}
+@media(min-width:760px){.to-form{display:none}.offer{margin-bottom:22px}}
+@media(min-width:760px) and (min-aspect-ratio:1/1){
+  .join .in{grid-template-columns:minmax(0,1fr) minmax(0,min(40vw,620px));grid-template-rows:1fr auto auto auto 1fr;column-gap:clamp(36px,5vw,110px)}
+  .join .in>h2{font-size:clamp(28px,min(3.3vw,6.6vh),68px)}.join .in>.age{font-size:clamp(16px,min(1.4vw,2.7vh),26px)}
+  .join .in>.offer{grid-area:3/1;margin:min(2.6vh,26px) 0 0}.join .in>.ask{grid-area:4/1;margin:min(2vh,18px) 0 0}.join .in>.apply,.join .in>.done{grid-area:1/2/6/3;align-self:center}
+  .cutp{font-size:clamp(18px,min(2vw,4vh),40px);margin-bottom:min(2vh,20px)}.offer legend{font-size:clamp(14.5px,min(1.15vw,2.2vh),21px)}
+  .plans{gap:clamp(8px,.8vw,16px)}.plans label>span{padding:clamp(9px,min(1.1vw,2vh),22px) clamp(10px,1.1vw,22px);gap:min(.9vh,9px)}
+  .plans i{font-size:clamp(14px,min(1.15vw,2.2vh),22px)}.plans b{font-size:clamp(22px,min(2.2vw,4.3vh),44px)}.plans s{font-size:clamp(14px,min(1.2vw,2.3vh),22px)}.plans small{font-size:clamp(11.5px,min(.92vw,1.8vh),17px)}
+  .why{margin-top:min(2.2vh,20px)}.why li{font-size:clamp(14px,min(1.12vw,2.2vh),21px)}.why li+li{margin-top:min(.9vh,8px)}
+}
+.join .plans small{display:block}
