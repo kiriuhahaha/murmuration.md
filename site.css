@@ -893,3 +893,10 @@ html.bird,html.bird *{cursor:none!important}
   .why{margin-top:min(2.2vh,20px)}.why li{font-size:clamp(14px,min(1.12vw,2.2vh),21px)}.why li+li{margin-top:min(.9vh,8px)}
 }
 .join .plans small{display:block}
+/* окно согласия на запись визита */
+.ck{position:fixed;z-index:58;right:calc(var(--pad) + 30px);bottom:28px;width:min(410px,calc(100vw - 24px));padding:22px 24px 24px;border-radius:26px;background:var(--navy);color:var(--white);box-shadow:0 0 0 2px var(--lime);opacity:0;transform:translate3d(0,28px,0);transition:opacity .35s,transform .5s var(--ease)}
+.ck.in{opacity:1;transform:none}.ck>svg{position:absolute;right:22px;top:18px;width:34px;height:28px;color:var(--lime)}.ck>svg path{fill:var(--lime)}
+.ck b{display:block;font:700 18px/1.2 "Benzin",sans-serif;padding-right:46px;text-wrap:balance}.ck p{margin:10px 0 16px;font-size:15px;line-height:1.38}.ck p a{white-space:nowrap}
+.ck div{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ck .btn{width:100%;min-height:48px;padding:10px 12px;font-size:14.5px}.ck .btn+.btn{background:var(--white)}
+@media(max-width:759px){.ck{left:12px;right:12px;width:auto;bottom:12px;bottom:max(12px,env(safe-area-inset-bottom));padding:17px 18px 18px;border-radius:24px}.ck b{font-size:16px}.ck p{margin:7px 0 13px;font-size:14px;line-height:1.34}.ck>svg{width:28px;height:23px;right:18px;top:15px}}
+.again{display:inline-flex;margin-top:12px}

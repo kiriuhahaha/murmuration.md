@@ -711,6 +711,7 @@ if (form) form.addEventListener("submit", async e => {
   let ok = false; const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
   try { const r = await fetch(FORM, { method: "POST", body: JSON.stringify({ name: d.name, contact: d.contact, why: (picked.map(x => x.value).join(", ") || (planNow() ? "не отметил(а)" : "")) + (planNow() ? ". Формат: " + planNow("ru") : ""), lang: document.documentElement.lang, site: d.site }), signal: stop.signal }); ok = (await r.json()).ok === true; } catch (err) {}
   clearTimeout(t); btn.disabled = false; btn.textContent = name;
+  dispatchEvent(new CustomEvent("mm-apply", { detail: { ok, name: d.name, plan: planNow("ru"), why: picked.map(x => x.value) } }));
   if (ok) link(say("Заявка у нас. Скоро напишем.", "Am primit cererea. Îți scriem în curând.", "We got your application. We'll write to you soon."), say("Написать первым в Telegram", "Scrie-ne primul în Telegram", "Write to us first on Telegram"));
   else link(say("Заявка не сохранилась. Отправь её в Telegram.", "Cererea nu s-a salvat. Trimite-o prin Telegram.", "Your application wasn't saved. Send it on Telegram."), say("Открыть Telegram", "Deschide Telegram", "Open Telegram"));
 });
