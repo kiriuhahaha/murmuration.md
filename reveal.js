@@ -28,6 +28,7 @@ const PLAN = [ /* у −50% пустой блок: на этом шаге «100%
     if (!$(".sent", p)) { const t = p.textContent.replace(/[ \n\t]+/g, " ").trim().match(/[^.!?]+[.!?]+/g) || [p.textContent]; p.textContent = ""; t.forEach(x => { const e = document.createElement("span"); e.className = "sent"; e.textContent = x.trim(); p.append(e); }); }
     return $$(".sent", p).map(x => [x]);
   }],
+  [".aim", true, s => { const g = $(".goals", s); g.classList.add("stage"); return [...g.children].map(x => [x]); }],
   [".faq", true, s => { const q = $(".q", s); q.classList.add("stage"); return $$("details", q).map(d => { d.removeAttribute("name"); d.open = true; const m = $("summary", d); m.tabIndex = -1; m.onclick = e => e.preventDefault(); return [d]; }); }],
   [".who", false, s => { const t = $$(".tiles li", s); return [[$(".say", s)], [$(".gets", s), t[0]], ...t.slice(1).map(x => [x]), [$(".term", s), $(".btn", s)]]; }],
   [".sale", false, s => [[$(".first", s)], [], ...$$(".steps li", s).map(x => [x]), [$(".buyrow", s)]]]
