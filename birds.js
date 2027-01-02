@@ -211,7 +211,7 @@ if (!TOUCH) (() => {
   const S = 84, K = 21, root = document.documentElement, q = Math.max(1, devicePixelRatio || 1) * 1.3, c = document.createElement("canvas"), x = c.getContext("2d"); if (!x) return;
   c.width = c.height = Math.round(S * q); c.className = "me"; c.setAttribute("aria-hidden", "true"); x.scale(q, q); x.translate(S / 2, S / 2); x.scale(K, K); x.translate(-.5, 0); /* клюв в центре картинки */
   x.strokeStyle = "#13162c"; x.lineWidth = 3.4 / K; x.lineJoin = "round"; swift(x, .9, 1); x.fillStyle = L; swift(x, .9);
-  const HOT = "a[href],button,summary,label,[role=button],.view", TYPE = "input:not([type=checkbox]):not([type=radio]),textarea,select";
+  const HOT = "a[href],button,summary,label,[role=button]", TYPE = "input:not([type=checkbox]):not([type=radio]),textarea,select";
   let tx = 0, ty = 0, X = 0, Y = 0, ang = -2.1, want = -2.1, turn = 0, vx = 0, vy = 0, flap = 0, amp = 0, size = 1, hot = false, down = false, raf = 0, was = 0, moved = 0, live = false;
   const frame = now => {
     const dt = Math.min(.05, (now - was) / 1000) || .007, e = t => 1 - Math.exp(-dt / t); was = now;

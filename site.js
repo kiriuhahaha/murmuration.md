@@ -430,14 +430,12 @@ if (deck) {
     const c = cycle(tales, li, 0, (k, auto, fresh) => { fill(k, auto, fresh); /* первым: он читает размеры, пока на странице ещё ничего не поменялось */ const was = li.findIndex(x => x.classList.contains("on")), dir = k < was ? -1 : 1; li.forEach((x, n) => x.classList.toggle("on", n === k)); dispatchEvent(new CustomEvent("mm-tale", { detail: { on: li[k], off: li[was], dir, fresh: !!fresh } })); const old = $(".view picture.on"); view.forEach((x, n) => x.classList.toggle("on", n === k)); if (old !== view[k]) dispatchEvent(new CustomEvent("mm-photo", { detail: { box: $(".view"), old, dir } })); });
     /* пункты листает только человек: колёсико, палец, стрелки */
     tales.closest(".scene").turnStep = c.next;
-    const step = c.turn, box = tales.closest(".scene"), half = e => { const r = e.currentTarget.getBoundingClientRect(); return e.clientX < r.left + r.width / 2 ? -1 : 1; };
+    const step = c.turn, box = tales.closest(".scene");
     b.forEach((x, n) => x.addEventListener("click", () => c.pick(n)));
-    $(".flip .back").onclick = () => step(-1); $(".flip .fwd").onclick = () => step(1);
-    /* смахнуть вбок или нажать на левую либо правую половину фото */
-    let x0 = null, y0 = 0, slid = 0;
+    /* на телефоне можно смахнуть и вбок; стрелок и нажатий на фото нет: листается как страница */
+    let x0 = null, y0 = 0;
     box.addEventListener("touchstart", e => { x0 = e.touches.length > 1 ? null : e.touches[0].clientX; y0 = e.touches[0].clientY; }, { passive: true });
-    box.addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) { slid = performance.now(); step(dx < 0 ? 1 : -1); } }, { passive: true });
-    $(".view").addEventListener("click", e => { if (!e.target.closest("button") && performance.now() - slid > 400) step(half(e)); });
+    box.addEventListener("touchend", e => { if (x0 === null) return; const dx = e.changedTouches[0].clientX - x0, dy = e.changedTouches[0].clientY - y0; x0 = null; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) step(dx < 0 ? 1 : -1); }, { passive: true });
   }
 }
 

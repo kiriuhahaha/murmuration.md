@@ -289,7 +289,7 @@ addEventListener("mm-photo", e => {
   box.classList.add("slice");
   for (let i = 0; i < n; i++) {
     const s = document.createElement("canvas"), x = Math.floor(i * W / n), w = Math.min(W - x, Math.ceil(W / n) + 1); s.className = "strip"; s.width = w; s.height = src.height; s.style.left = x / W * 100 + "%"; s.style.width = w / W * 100 + "%";
-    s.getContext("2d").drawImage(src, -x, 0); box.insertBefore(s, $(".flip", box));
+    s.getContext("2d").drawImage(src, -x, 0); box.append(s);
     s.animate([{ transform: "none" }, { transform: `translate3d(0,${i % 2 ? 101 : -101}%,0)` }], { duration: 640, delay: i * 55, easing: BOTH, fill: "both" }); all.push(s);
   }
   const now = $("picture.on canvas", box); if (now) now.animate([{ scale: "1.18" }, { scale: "1" }], { duration: 1100, easing: OUT });

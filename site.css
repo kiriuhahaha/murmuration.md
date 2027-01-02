@@ -390,12 +390,11 @@ html[lang=ru] :is(.l-ro,.l-en),html[lang=ro] :is(.l-ru,.l-en),html[lang=en] :is(
 .deck .scene{overscroll-behavior:none;touch-action:pan-y pinch-zoom}
 .lead{font-size:18px;margin-top:12px;max-width:40ch}.lead+.pick{margin-top:14px}
 .pick p{font-size:17px;line-height:1.36}.pick p b{display:block;margin-top:6px;color:var(--lime);font-weight:700}
-.view{cursor:pointer}
-.flip{position:absolute;right:12px;bottom:12px;display:flex;gap:8px;z-index:3}
-.flip button{width:50px;height:50px;border-radius:50%;background:var(--lime);color:var(--navy);display:grid;place-items:center;transition:transform .25s var(--ease)}
-.flip button:active{transform:scale(.9)}@media(hover:hover){.flip button:hover{transform:scale(1.1)}}
-.flip svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
-html:not(.deck) .flip{display:none}
+
+
+
+
+
 .gets{font:700 17px/1.2 "Benzin",sans-serif;color:var(--blue);margin-top:14px!important}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px}
 .tiles li{border-radius:16px;padding:12px 13px 11px;background:var(--navy);color:var(--white)}
@@ -410,10 +409,9 @@ html:not(.deck) .flip{display:none}
 .flock .g3{fill:var(--lime);animation-duration:8s}
 .trace .pic{height:34vh;object-position:50% 12%}.flock{max-width:330px}
 @media(max-width:759px) and (max-height:720px){.duo img{height:29vh}.tiles li{padding:9px 11px}.who .say{font-size:15.5px}.trace .pic{height:29vh}.flock{max-width:230px}.lead{font-size:16px}.pick p{font-size:16px}}
-@media(max-width:759px) and (max-height:640px){.duo{display:none}.flip button{width:44px;height:44px}.pick p{font-size:15px}.chips span,.f .chips span{font-size:12.5px;padding:4px 7px 4px 9px;min-height:36px}}
+@media(max-width:759px) and (max-height:640px){.duo{display:none}.pick p{font-size:15px}.chips span,.f .chips span{font-size:12.5px;padding:4px 7px 4px 9px;min-height:36px}}
 @media(min-width:760px){
   .lead{font-size:clamp(20px,1.6vw,27px);margin-top:18px}.lead+.pick{margin-top:24px}.pick p{font-size:clamp(19px,1.5vw,25px);max-width:62ch}
-  .flip{right:20px;bottom:20px;gap:12px}.flip button{width:64px;height:64px}
   .gets{font-size:clamp(20px,1.6vw,26px);margin-top:26px!important}.tiles{gap:12px;margin-top:14px}.tiles li{padding:18px 20px;border-radius:20px}.tiles h3{font-size:clamp(17px,1.45vw,25px)}.pair .tiles p{font-size:clamp(16px,1.2vw,21px)}
   .who .term{font-size:clamp(16px,1.2vw,21px);margin-top:16px}.who .pair{gap:5vw}.duo img{height:min(76vh,58vw);width:auto;max-width:100%;margin-left:auto;object-position:50% 20%}
   .trace .pic{height:min(57vh,38vw);object-position:50% 12%}.flock{max-width:600px}
