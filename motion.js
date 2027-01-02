@@ -264,14 +264,9 @@ const flip = (s, wait) => s.blocks ? 0 : $$(".tiles li, .steps li", s).forEach((
   [{ transform: "perspective(700px) rotateX(-95deg) translateY(30px)", opacity: 0 }, { transform: "perspective(700px) rotateX(16deg)", opacity: 1, offset: .6 }, { transform: "perspective(700px) rotateX(-5deg)", offset: .82 }, { transform: "none", opacity: 1 }],
   { duration: 820, delay: wait + 260 + i * 95, easing: "ease-out", fill: "backwards" }));
 
-/* ---------- первый экран: буквы подпрыгивают, компания вместе с ними ---------- */
-const hero = $(".hero"), crew = $(".hero .crew picture");
-const land = wait => $$(".hero .giant .ch").forEach((x, i) => x.animate([{ translate: "0 70%", rotate: `${i % 2 ? 14 : -14}deg`, opacity: 0 }, { translate: "0 -14%", rotate: `${i % 2 ? -4 : 4}deg`, opacity: 1, offset: .55 }, { translate: "0 4%", rotate: "0deg", offset: .8 }, { translate: "0 0", rotate: "0deg", opacity: 1 }], { duration: 900, delay: wait + i * 65, easing: "ease-out", fill: "backwards" }));
-setInterval(() => {
-  if (P2 || here !== hero || document.hidden || $(".sheet,.vbox")) return;
-  $$(".hero .giant .ch").forEach((x, i) => x.animate([{ translate: "0 0", easing: "cubic-bezier(.2,.6,.4,1)" }, { translate: "0 -13%", offset: .45, easing: "cubic-bezier(.6,0,.8,.4)" }, { translate: "0 0", offset: .8 }, { translate: "0 0" }], { duration: 620, delay: i * 60 }));
-  if (crew) { crew.style.transformOrigin = "50% 100%"; crew.animate([{ scale: "1 1", easing: "ease-out" }, { scale: "1 1.045", easing: "ease-in" }, { scale: "1 .99" }, { scale: "1 1" }], { duration: 640, delay: 200 }); }
-}, 5200);
+/* ---------- первый экран: слово спокойно проявляется целиком и больше не двигается ---------- */
+const hero = $(".hero");
+const land = wait => $$(".hero .giant").forEach(x => x.animate([{ opacity: 0, translate: "0 10px" }, { opacity: 1, translate: "0 0" }], { duration: 700, delay: wait, easing: "cubic-bezier(.2,.7,.2,1)", fill: "backwards" }));
 
 /* ---------- фото резидента меняется полосами ---------- */
 addEventListener("mm-photo", e => {

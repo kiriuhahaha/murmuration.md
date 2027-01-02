@@ -623,45 +623,23 @@ const letters = () => {
   });
 };
 if (deck) {
-  let px = -1e4, py = -1e4, tx = 0, ty = 0, x = 0, y = 0, live = false, box = [], quiet = 0;
-  const measure = () => {
-    box = $$(".on .giant .ch").map(el => { el.style.transform = ""; const r = el.getBoundingClientRect(); return { el, x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height, s: 0 }; });
-  };
+  let tx = 0, ty = 0, x = 0, y = 0, live = false;
   const step = () => {
-    let move = 0;
     x += (tx - x) * .09; y += (ty - y) * .09;
     const c = $(".on .cut picture img") || $(".on .cut img");
     if (c) c.style.transform = `translate3d(${(-x * 26).toFixed(1)}px,${(-y * 12 + 6).toFixed(1)}px,0)`;
-    /* буквы под курсором плавно приподнимаются, без рывков и искажений */
-    box.forEach(b => {
-      const d = Math.hypot(b.x - px, (b.y - py) * .7), k = Math.max(0, 1 - d / (b.h * 1.6)), want = k * k * (3 - 2 * k);
-      b.s += (want - b.s) * .075; move += Math.abs(want - b.s);
-      b.el.style.transform = `translate3d(0,${(-b.s * 7).toFixed(2)}%,0)`;
-    });
-    if (move + Math.abs(tx - x) + Math.abs(ty - y) > .01 && !document.hidden) { requestAnimationFrame(step); } else live = false;
+    if (Math.abs(tx - x) + Math.abs(ty - y) > .01 && !document.hidden) { requestAnimationFrame(step); } else live = false;
   };
   const wake = () => { if (!live) { live = true; requestAnimationFrame(step); } };
-  const point = e => { if (e.pointerType === "mouse") { px = e.clientX; py = e.clientY; tx = px / innerWidth - .5; ty = py / innerHeight - .5; } wake(); };
-  const away = () => { px = py = -1e4; wake(); };
+  const point = e => { if (e.pointerType === "mouse") { tx = e.clientX / innerWidth - .5; ty = e.clientY / innerHeight - .5; } wake(); };
   addEventListener("pointermove", point, { passive: true });
-  /* нажатие: от буквы под пальцем по слову расходится мягкая волна */
-  let wave = 0;
-  addEventListener("click", e => {
-    const g = e.target.closest(".giant"), t = performance.now(); if (!g || t < wave) return;
-    const l = $$(".ch", g), far = l.map(el => { const q = el.getBoundingClientRect(); return Math.hypot(q.left + q.width / 2 - e.clientX, q.top + q.height / 2 - e.clientY); }), n = far.indexOf(Math.min(...far));
-    wave = t + 700; l.forEach((el, k) => { if (el.animate) el.animate({ translate: ["0 0", "0 -11%", "0 0"] }, { duration: 760, delay: Math.abs(k - n) * 55, easing: "cubic-bezier(.37,0,.3,1)" }); });
-  });
-  document.documentElement.addEventListener("pointerleave", away);
-  addEventListener("scene", () => { box.forEach(b => { b.el.style.transform = ""; }); box = []; setTimeout(measure, 1500); });
-  addEventListener("resize", () => { clearTimeout(quiet); quiet = setTimeout(measure, 300); });
-  addEventListener("mm-text", () => { clearTimeout(quiet); quiet = setTimeout(measure, 400); });
+  /* само слово не двигается: ни под курсором, ни по нажатию (Кирилл, 02.01) */
   /* наклон телефона двигает участников. На iPhone это требует отдельного разрешения, поэтому там не спрашиваем */
   if (window.DeviceOrientationEvent && !DeviceOrientationEvent.requestPermission && matchMedia("(pointer:coarse)").matches)
     addEventListener("deviceorientation", e => { if (e.gamma === null) return; const nx = Math.max(-1, Math.min(1, e.gamma / 30)), ny = Math.max(-1, Math.min(1, (e.beta - 45) / 40)); if (Math.abs(nx - tx) + Math.abs(ny - ty) > .03) { tx = nx; ty = ny; wake(); } }, { passive: true });
   /* точка пролёта сквозь букву О */
   const aim = () => { const h = $(".hero h1"), o = $$(".hero .giant .ch").find(s => /^[ОOоo]$/.test(s.textContent)); if (!h || !o) return; const a = h.getBoundingClientRect(), b = o.getBoundingClientRect(); h.style.transformOrigin = `${b.left - a.left + b.width / 2}px ${b.top - a.top + b.height / 2}px`; };
   addEventListener("mm-text", () => setTimeout(aim, 300)); setTimeout(aim, 600);
-  setTimeout(measure, 900);
 }
 
 const setLang = l => {
