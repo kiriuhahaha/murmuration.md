@@ -1,7 +1,7 @@
 /* Аналитика визитов (PostHog, серверы в ЕС). Ничего не загружается, пока человек не нажал «Можно».
-   KEY: публичный ключ проекта, начинается с phc_. Пока он пустой, окна и аналитики на сайте нет. */
+   KEY: публичный ключ проекта, начинается с phc_. Работает только на murmuration.md: копии и проверки визитами не считаются. */
 (() => {
-const KEY = "", HOST = "https://eu.i.posthog.com", FILES = "https://eu-assets.i.posthog.com/static/1/array.js", MEM = "mm-stat";
+const KEY = location.hostname === "murmuration.md" ? "phc_Cjjp3zr77nsJRaAeZnHZHmwP6TvYmeWzxNbjEphtL3Zi" : "", HOST = "https://eu.i.posthog.com", FILES = "https://eu-assets.i.posthog.com/static/1/array.js", MEM = "mm-stat";
 const root = document.documentElement, biz = document.body.classList.contains("p2"), $ = s => document.querySelector(s);
 const read = () => { try { return localStorage.getItem(MEM); } catch (e) { return null; } }, write = v => { try { v ? localStorage.setItem(MEM, v) : localStorage.removeItem(MEM); } catch (e) {} };
 const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 600);
