@@ -20,7 +20,7 @@ const swift = (c, w, edge) => {
 };
 const Flock = (cv, { TOUCH, CALM }, out) => {
 const ctx = cv.getContext("2d", TWO);
-let tone = "dark", raf = 0, vis = 0, aim = 1, span = 1600; /* vis: насколько стая видна. Тает и проявляется она здесь, в рисунке. Прозрачность самого холста не трогаем: из-за неё браузер заново раскладывал страницу и замирал в переходах на 0,7 секунды */
+let tone = "dark", raf = 0, sent = 0, vis = 0, aim = 1, span = 1600; /* vis: насколько стая видна. Тает и проявляется она здесь, в рисунке. Прозрачность самого холста не трогаем: из-за неё браузер заново раскладывал страницу и замирал в переходах на 0,7 секунды */
 const birds = [];
 let W = 0, H = 0, dpr = 1, time = 0, last = 0, hold = 0, px = 0, py = 0, lx = 0, ly = 0, pull = 0, pulled = -1e9;
 
@@ -143,12 +143,16 @@ const draw = () => {
     ctx.drawImage(sheet(cols[b.ci], d), fr * SIZE, 0, SIZE, SIZE, -s / 2, -s / 2, s, s);
   }
 };
-const paint = () => { draw(); if (out) out(); };
+const paint = () => { draw(); if (out) { out(); sent = performance.now(); } };
 const loop = now => {
   raf = requestAnimationFrame(loop);
   if (now - last < (TOUCH ? 30 : 11) || (out && out.busy)) return; /* на телефоне 30 кадров в секунду: беречь батарею; на экранах 144 Гц хватает 72 */
   const ms = now - last, dt = Math.min(2.4, ms / 16.67); last = now;
-  if (aim ? now < hold : !vis) return;
+  if (aim ? now < hold : !vis) {
+    /* последний кадр доходит до экрана, только когда поток рисует что-то ещё. Если сразу замолчать, страница ждёт его и замирает почти на секунду */
+    if (out && now - sent < 700) { ctx.fillRect(0, 0, 1, 1); cv.transferToImageBitmap().close(); }
+    return;
+  }
   if (vis !== aim) vis = aim ? Math.min(1, vis + Math.min(50, ms) / span) : Math.max(0, vis - ms / span);
   step(dt); paint();
 };
