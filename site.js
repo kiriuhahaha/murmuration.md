@@ -465,12 +465,12 @@ if (deck) {
 const fan = $(".fan");
 if (fan && deck) {
   const own = [...fan.children], cap = $(".nav .cap"), stage = fan.closest(".scene");
-  /* видео выглядит как Reels, фото как пост в ленте Instagram; лайк настоящий на вид и всегда 777-й */
+  /* видео выглядит как Reels, фото как пост в ленте Instagram; на сердечке 776, нажал, и стало 777 (цифры рисует site.css) */
   const I = d => `<svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`, ava = '<i><img src="img/ava.webp" alt="" width="132" height="132"></i>';
   const B = (what, n, name, d, extra = "") => `<button class="act-i${what === "like" ? " like" : ""}" type="button" data-do="${what}" data-n="${n}"${/like|save/.test(what) ? ' aria-pressed="false"' : ""} aria-label="${name}">${I(d)}${extra}</button>`;
   /* data-id: номер карточки для комментариев и ссылок в feed.js, он не зависит от порядка в карусели */
   own.forEach(x => {
-    const n = x.dataset.id, s = $(".shot", x), like = B("like", n, "Нравится / Îmi place / Like", '<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>', "<em>777</em>"),
+    const n = x.dataset.id, s = $(".shot", x), like = B("like", n, "Нравится / Îmi place / Like", '<path d="M12 20.500S3.500 15.400 3.500 9.300A4.600 4.600 0 0 1 12 6.800a4.600 4.600 0 0 1 8.500 2.500c0 6.100-8.500 11.200-8.500 11.200Z"/>', "<em></em>"),
       talk = B("talk", n, "Комментарии / Comentarii / Comments", '<path d="M20.500 12a8.500 8.500 0 1 0-3.400 6.800l3.400 1.200-1-3.500a8.500 8.500 0 0 0 1-4.500Z"/>', "<em></em>"), send = B("send", n, "Отправить другу / Trimite unui prieten", '<path d="M21 3.500 10.500 14M21 3.500l-6.500 17-4-6.500L4 10l17-6.500Z"/>'), save = B("save", n, "Сохранить / Salvează", '<path d="M5.500 3.500h13v17L12 15.500l-6.500 5v-17Z"/>');
     if ($(".play", s)) {
       s.insertAdjacentHTML("beforeend", `<div class="ig"><b class="ig-t">Reels</b><span class="ig-r">${like}${talk}${send}${save}</span><span class="ig-b">${ava}<b>murmuration.md</b></span><span class="ig-l"></span></div>`);
