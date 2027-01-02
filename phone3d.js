@@ -146,7 +146,7 @@ const box = document.querySelector(".phone"); if (!box) return;
 const scene = box.closest(".scene"), cv = box.querySelector("canvas"), root = document.documentElement, calm = matchMedia("(prefers-reduced-motion:reduce)").matches, small = matchMedia("(max-width:759px)").matches;
 const SAY = [["Приходи, мы тебе рады", "Vino, ne bucurăm să te vedem", "Come, we'll be glad to see you"], ["Можно прийти одному", "Poți veni și singur", "You can come alone"], ["Здесь быстро знакомятся", "Aici te împrietenești repede", "It's easy to meet people here"]];
 const seen = () => getComputedStyle(box).display !== "none", size = () => [cv.clientWidth, cv.clientHeight, Math.min(devicePixelRatio || 1, 2)], calmly = f => new Promise(r => (window.requestIdleCallback || setTimeout)(() => r(f())));
-let send = null, redo = null, making = null, playing = 0, want = 0;
+let late = 0, send = null, redo = null, making = null, playing = 0, want = 0;
 const bitmap = c => window.createImageBitmap ? createImageBitmap(c) : c;
 /* экран как в Instagram: сторис с фото, сверху аватар и имя, снизу ответ. Полоски рисует шейдер */
 const ava = new Image(); ava.src = "img/ava.webp";
@@ -190,15 +190,18 @@ const make = () => making || (making = (async () => {
   });
   if (!send) { box.classList.add("flat"); return; } box.classList.add("live"); send({ box: size(), warm: 1 }); if (want) play(0);
 })().catch(() => { if (!send) box.classList.add("flat"); }));
-const play = wait => { if (!seen()) return; want = clock() + wait; if (!send) { make(); return; } playing = 1; send({ box: size(), play: Math.max(want, clock()) }); };
-const stop = now => { want = 0; if (!playing) return; playing = 0; send(now ? { stop: 1 } : { halt: 1 }); };
+const play = wait => { if (!seen()) return; want = clock() + wait; if (!send) { clearTimeout(late); late = setTimeout(make, wait + 450); return; } /* не успели заранее: сначала спокойно доигрывает переход, потом готовим, и телефон влетает */ playing = 1; send({ box: size(), play: Math.max(want, clock()) }); };
+const stop = now => { want = 0; clearTimeout(late); if (!playing) return; playing = 0; send(now ? { stop: 1 } : { halt: 1 }); };
+/* первые слайды готовить рано, с «Кто такой резидент» уже пора: до айфона ещё много прокруток */
+let asked = false; const early = s => { const all = [...document.querySelectorAll(".scene")]; if (asked || making || !s || s === scene || all.indexOf(s) < all.indexOf(scene) - 5) return; asked = true; mmLater(() => { if (seen()) return make(); asked = false; }); };
 /* готовим задолго до показа, в паузах, чтобы к переходу всё было готово */
 addEventListener("scene", e => {
   const s = e.detail.el;
   if (s === scene) { const sw = parseFloat(getComputedStyle(root).getPropertyValue("--sw")); play(root.classList.contains("fx-on") && sw ? sw * 1000 - 150 : 200); return; }
   if (playing) { stop(); setTimeout(() => { if (!scene.classList.contains("on")) send({ stop: 1 }); }, 1300); }   /* на время перехода замирает и не мешает */
-  want = 0; const all = [...document.querySelectorAll(".scene")]; if (!making && all.indexOf(s) >= all.indexOf(scene) - 4) mmLater(() => { if (seen()) return make(); });
+  want = 0; clearTimeout(late); early(s);
 });
+early(document.querySelector(".scene.on"));
 document.addEventListener("visibilitychange", () => { if (document.hidden) stop(1); else if (scene.classList.contains("on")) play(0); });
 addEventListener("resize", () => { if (playing) send({ box: size() }); });
 /* сменили язык: подписи на экране другие */
