@@ -669,6 +669,7 @@ const setLang = l => {
   nodes.forEach(n => { n.innerHTML = n.dataset[l]; });
   $$("[data-ph-ro]").forEach(n => { n.dataset.phRu = n.dataset.phRu || n.placeholder; n.placeholder = { ro: n.dataset.phRo, en: n.dataset.phEn }[l] || n.dataset.phRu; });
   expire(); countdown(l); split(); letters(); fit(); dispatchEvent(new Event("mm-text"));
+  $$("a[data-hro]").forEach(x => { x.dataset.hru = x.dataset.hru || x.getAttribute("href"); x.href = x.dataset["h" + l]; });
   $$(".lang button").forEach(b => b.setAttribute("aria-pressed", b.dataset.l === l));
 };
 $$(".lang button").forEach(b => b.addEventListener("click", () => { setLang(b.dataset.l); try { localStorage.setItem("mm-lang", b.dataset.l); } catch (e) {} }));

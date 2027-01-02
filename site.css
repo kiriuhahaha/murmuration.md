@@ -919,3 +919,25 @@ html.bird,html.bird *{cursor:none!important}
 @media(max-width:374px){.contact .post{font-size:18px}}@media(min-width:760px){.contact .post{font-size:min(3.7vw,9vh);margin-top:min(2.2vh,20px)}}
 @media(hover:hover){.contact .post:hover{color:var(--blue)}}.vhint a{white-space:nowrap}
 .menu .mdir{color:var(--white)}.menu .mdir+.mlnk{margin-top:0;border-top:0;padding-top:0}
+/* меню на компьютере: справа страницы про спорт с фото (у партнёров связь), внизу соцсети. На телефоне меню в одну колонку */
+.mside,.msoc{display:none}
+@media(min-width:1000px){
+  .menu{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:minmax(min-content,1fr) auto auto auto;column-gap:5vw;row-gap:clamp(12px,2.4vh,26px)}
+  .menu>*{grid-column:1}.menu ul{grid-row:1;align-self:end;margin:0}.menu .mcta{grid-row:2;justify-self:start}
+  .menu::before{content:"";grid-column:1/-1;grid-row:3;align-self:start;height:2px;background:var(--orange)}
+  .menu .mlnk{grid-row:3;margin-top:0;justify-self:start;border:0}.menu .mdir+.mlnk{grid-row:4}
+  .menu .mside{display:grid;grid-column:2;grid-row:1/3;grid-template-columns:1fr 1fr;grid-auto-rows:minmax(0,1fr);gap:14px;min-height:0;margin-top:8px}
+  .mside>a,.mside.one{position:relative;overflow:hidden;border-radius:22px;text-decoration:none;min-height:0}
+  .mside img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 35%;transition:transform .5s cubic-bezier(.2,.7,.2,1)}
+  .mside>a:nth-child(2) img{object-position:50% 60%}.mside>a:nth-child(4) img{object-position:50% 82%}
+  .mside>a b{position:absolute;left:12px;bottom:12px;max-width:calc(100% - 24px);padding:9px 15px;border-radius:99px;background:var(--lime);color:var(--navy);font:700 clamp(13px,1.15vw,19px)/1.15 "Benzin",sans-serif}
+  .mside>a:nth-child(2) b{background:var(--orange)}.mside>a:nth-child(3) b{background:var(--blue);color:var(--white)}.mside>a:nth-child(4) b{background:var(--white)}
+  .menu .mside.one{display:block;background:var(--blue)}
+  .mside.one p{position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:10px;margin:0;padding:70px 22px 22px;background:linear-gradient(rgba(19,22,44,0),rgba(19,22,44,.92) 55%)}
+  .mside.one p b{flex:0 0 100%;text-align:left;font:700 clamp(18px,1.7vw,28px)/1.2 "Benzin",sans-serif}
+  .mside.one p a{padding:12px 20px;border-radius:99px;background:var(--white);color:var(--navy);font-weight:700;font-size:17px;text-decoration:none}
+  .menu .msoc{display:flex;gap:6px;grid-column:2;grid-row:3/5;justify-self:end;align-self:center;margin:0}
+  .msoc .ic{display:grid;place-items:center;width:44px;height:44px;color:var(--white)}.msoc svg{width:25px;height:25px;fill:currentColor}
+  .mside,.msoc{opacity:0;transition:opacity .2s}.mo .mside,.mo .msoc{opacity:1;transition:opacity .45s .3s}
+}
+@media(min-width:1000px) and (hover:hover){.mside>a:hover img{transform:scale(1.05)}.msoc .ic:hover{color:var(--lime)}.mside.one p a:hover{background:var(--lime)}}
