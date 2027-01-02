@@ -367,6 +367,7 @@ const intro = async () => {
   if (ready) play(word, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: T - 60, easing: "linear" }); else land(500);
   play(man, [{ transform: "translate3d(0,34%,0)", opacity: 0 }, { opacity: 1, offset: .45 }, { transform: "none", opacity: 1 }], { duration: 900, delay: T + 60 });
   play(info, [{ transform: "translate3d(0,30px,0)", opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 650, delay: T + 240 });
+  dispatchEvent(new CustomEvent("mm-first", { detail: T + 330 }));
   play(rib, [{ transform: "translate3d(0,100%,0)" }, { transform: "none" }], { duration: 700, delay: T + 330 });
   [top, dots, $(".stick")].forEach(x => play(x, [{ opacity: 0, offset: 0 }], { duration: 450, delay: T + 380 }));
   root.classList.remove("intro");

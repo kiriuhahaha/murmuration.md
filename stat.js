@@ -7,12 +7,32 @@ const read = () => { try { return localStorage.getItem(MEM); } catch (e) { retur
 const idle = f => window.requestIdleCallback ? requestIdleCallback(f, { timeout: 4000 }) : setTimeout(f, 600);
 /* личная ссылка ?kto=maria: метку запоминаем и сразу убираем из адреса, чтобы она не ушла дальше, если ссылку перешлют */
 const q = new URLSearchParams(location.search), who = (q.get("kto") || "").slice(0, 40);
-if (who) { q.delete("kto"); try { history.replaceState(null, "", location.pathname + (q + "" ? "?" + q : "") + location.hash); } catch (e) {} }
+/* откуда пришёл: короткий адрес канала (murmuration.md/generation, собирает pages.py) или метка ?from=generation на любом адресе,
+   потом utm_source, потом сайт или приложение, из которого открыли. До согласия живёт только в памяти страницы */
+const FROM = { instagram: "Instagram: профиль", stories: "Instagram: сторис", direct: "Instagram: директ", telegram: "Telegram Murmuration", generation: "Telegram Generation", tiktok: "TikTok: профиль", facebook: "Facebook: профиль", youtube: "YouTube", whatsapp: "WhatsApp", email: "Почта", poster: "Плакат с QR" };
+const named = v => { v = (v || "").trim().slice(0, 40); return Object.prototype.hasOwnProperty.call(FROM, v.toLowerCase()) ? FROM[v.toLowerCase()] : v.replace(/[^\p{L}\p{N} .,_:-]/gu, ""); };
+const guess = () => {
+  let h = ""; try { h = document.referrer ? new URL(document.referrer).hostname.replace(/^(www|m|l|lm|out)\./, "") : ""; } catch (e) {}
+  if (h && h === location.hostname.replace(/^www\./, "")) return "";
+  const a = navigator.userAgent, is = (r, u) => r.test(h) || (u && u.test(a));
+  if (is(/(^|\.)instagram\.com$|instagram\.android/, /Instagram/)) return "Instagram, без метки";
+  if (is(/(^|\.)tiktok\.com$|musically|trill/, /musical_ly|BytedanceWebview|TikTok/i) || q.has("ttclid")) return "TikTok, без метки";
+  if (is(/(^|\.)(facebook\.com|fb\.com|messenger\.com)$|facebook\.(katana|orca)/, /FBAN|FBAV/)) return "Facebook, без метки";
+  if (is(/(^|\.)(t\.me|telegram\.(org|me))$|telegram\.messenger/, /Telegram/)) return "Telegram, без метки";
+  if (is(/(^|\.)(youtube\.com|youtu\.be)$/)) return "YouTube";
+  if (is(/(^|\.)(whatsapp\.com|wa\.me)$|com\.whatsapp/)) return "WhatsApp";
+  if (is(/(^|\.)(google|bing|yandex|duckduckgo)\.[a-z.]+$|googlequicksearchbox/)) return "Поиск: " + (h.match(/google|bing|yandex|duckduckgo/) || [""])[0];
+  return h ? "Сайт: " + h : "";
+};
+const from = named(root.dataset.channel || q.get("from")) || named(q.get("utm_source")) || guess();
+/* пока согласия нет, метка идёт дальше только в самой ссылке между нашими страницами */
+if (from) document.addEventListener("click", e => { const a = e.target.closest && e.target.closest("a[href]"); if (!a || on || !/^(index|partners|legal)\.html/.test(a.getAttribute("href"))) return; const u = new URL(a.href); u.searchParams.set("from", from); a.href = u; }, true);
+if (who || q.has("from")) { q.delete("kto"); q.delete("from"); try { history.replaceState(null, "", location.pathname + (q + "" ? "?" + q : "") + location.hash); } catch (e) {} }
 
 let ph = null, on = false; const wait = [];
 const send = (n, p) => { if (ph) ph.capture(n, p); else if (on && wait.length < 60) wait.push([n, p, new Date()]); };
 const start = () => {
-  if (on) return; on = true;
+  if (on) return; on = true; window.mmFrom = from;
   idle(() => {
     const s = document.createElement("script"); s.async = true; s.src = FILES; s.crossOrigin = "anonymous";
     s.onload = () => idle(() => {
@@ -25,6 +45,8 @@ const start = () => {
         session_recording: { maskAllInputs: true, blockSelector: "canvas,.me,.sky", recordCrossOriginIframes: false, captureCanvas: { recordCanvas: false } },
         loaded: p => {
           ph = p; p.register({ "язык": root.lang, "страница": biz ? "партнёры" : "участники" });
+          const src = from || "Прямой заход"; if (from) p.register({ "источник": from }); else p.register_once({ "источник": src });
+          p.setPersonProperties(from ? { "последний источник": from } : {}, { "первый источник": src });
           if (who) p.setPersonProperties({ name: who, "личная ссылка": who });
           wait.splice(0).forEach(([n, d, t]) => p.capture(n, d, { timestamp: t }));
         }
@@ -43,22 +65,21 @@ let began = false; document.addEventListener("focusin", e => { if (!began && e.t
 addEventListener("mm-apply", e => { const d = e.detail; send(d.ok ? "отправил заявку" : "заявка не отправилась", { "формат": d.plan, "не хватает": d.why }); if (ph && d.ok) ph.setPersonProperties({ name: d.name, "формат": d.plan || "не выбран", "заявка": "да" }); });
 addEventListener("mm-text", () => { if (ph) ph.register({ "язык": root.lang }); });
 
-/* окно согласия */
+/* полоса согласия: выезжает вместе с лентой партнёров на первом экране и стоит на её месте, поэтому не закрывает текст и кнопки */
 const T = {
-  ru: ["Мы используем cookie", "Для статистики и записи просмотра сайта.", "Принять", "Отклонить", "Подробнее"],
-  ro: ["Folosim cookie-uri", "Pentru statistici și înregistrarea vizitelor.", "Accept", "Refuz", "Detalii"],
-  en: ["We use cookies", "For statistics and recording site visits.", "Accept", "Decline", "Details"]
+  ru: ["Мы используем cookie для статистики и записи просмотра сайта.", "Принять", "Отклонить", "Подробнее"],
+  ro: ["Folosim cookie-uri pentru statistici și înregistrarea vizitelor.", "Accept", "Refuz", "Detalii"],
+  en: ["We use cookies for statistics and recording site visits.", "Accept", "Decline", "Details"]
 };
 let box = null;
-const words = () => { if (!box) return; const t = T[root.lang] || T.ru; box.setAttribute("aria-label", t[0]); box.querySelector("b").textContent = t[0]; const p = box.querySelector("p"); p.textContent = t[1] + " "; p.append(Object.assign(document.createElement("a"), { href: "legal.html#privacy", textContent: t[4] })); const b = box.querySelectorAll("button"); b[0].textContent = t[2]; b[1].textContent = t[3]; };
-const ask = () => {
+const words = () => { if (!box) return; const t = T[root.lang] || T.ru; box.setAttribute("aria-label", "Cookie"); const p = box.querySelector("p"); p.textContent = t[0] + " "; p.append(Object.assign(document.createElement("a"), { href: "legal.html#privacy", textContent: t[3] })); const b = box.querySelectorAll("button"); b[0].textContent = t[1]; b[1].textContent = t[2]; };
+const ask = delay => {
   if (box) return;
   box = document.createElement("div"); box.className = "ck"; box.setAttribute("role", "region");
-  const logo = $(".brand svg"); if (logo) box.append(logo.cloneNode(true));
-  box.insertAdjacentHTML("beforeend", '<b></b><p></p><div><button class="btn" type="button"></button><button class="no" type="button"></button></div>'); words();
-  const b = box.querySelectorAll("button"), off = v => { write(v); box.classList.remove("in"); const x = box; box = null; setTimeout(() => x.remove(), 400); if (v === "yes") { start(); if (last) send("слайд", { "слайд": last, "увидел слайдов": far.size }); } };
+  box.insertAdjacentHTML("beforeend", '<p></p><div><button class="btn" type="button"></button><button class="no" type="button"></button></div>'); words();
+  const b = box.querySelectorAll("button"), off = v => { write(v); box.classList.remove("in"); box.style.transitionDelay = ""; root.classList.remove("cked"); const x = box; box = null; setTimeout(() => x.remove(), 750); if (v === "yes") { start(); if (last) send("слайд", { "слайд": last, "увидел слайдов": far.size }); } };
   b[0].onclick = () => off("yes"); b[1].onclick = () => off("no");
-  document.body.append(box); box.offsetWidth; box.classList.add("in");
+  document.body.append(box); root.classList.add("cked"); box.offsetWidth; if (delay) box.style.transitionDelay = delay + "ms"; box.classList.add("in");
 };
 addEventListener("mm-text", words);
 
@@ -68,11 +89,14 @@ document.querySelectorAll("[data-stat-reset]").forEach(b => {
   b.addEventListener("click", () => {
     write(null); try { Object.keys(localStorage).filter(k => /^(ph_|__ph)/.test(k)).forEach(k => localStorage.removeItem(k)); sessionStorage.clear(); } catch (e) {}
     document.cookie.split(";").map(c => c.split("=")[0].trim()).filter(n => /^ph_/.test(n)).forEach(n => ["", "; domain=" + location.hostname, "; domain=." + location.hostname].forEach(d => { document.cookie = n + "=; max-age=0; path=/" + d; }));
-    ask();
+    ask(0);
   });
 });
 if (!KEY || $(".legal")) return;
-const go = () => { const v = read(); if (v === "yes") start(); else if (v !== "no") ask(); };
-/* только после вступления и первых движений: первый экран ничем не занят */
-if (root.classList.contains("intro")) { let done = 0; const once = d => () => { if (!done) { done = 1; setTimeout(go, d); } }; addEventListener("mm-open", once(1800), { once: true }); setTimeout(once(0), 9000); } else setTimeout(go, 2200);
+const v = read(); if (v === "no") return;
+/* на телефоне полоса выше ленты: место под неё готово с самого начала, а обратно лента сжимается, когда первый экран уже не виден, поэтому ничего не прыгает */
+if (!v) { root.classList.add("cktall"); addEventListener("scene", e => { if (!box && !e.detail.el.classList.contains("hero")) root.classList.remove("cktall"); }); }
+if (v === "yes") { /* запись начинаем после вступления: первый экран ничем не занят */
+  if (root.classList.contains("intro")) { let done = 0; const once = d => () => { if (!done) { done = 1; setTimeout(start, d); } }; addEventListener("mm-open", once(1800), { once: true }); setTimeout(once(0), 9000); } else setTimeout(start, 2200);
+} else if (root.classList.contains("intro")) { addEventListener("mm-first", e => ask(e.detail), { once: true }); addEventListener("mm-open", () => ask(0), { once: true }); setTimeout(ask, 6000, 0); } else ask(350);
 })();
