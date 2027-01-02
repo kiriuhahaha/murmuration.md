@@ -909,3 +909,9 @@ html.bird,html.bird *{cursor:none!important}
 @media(max-width:759px){.ck .btn{flex:2.2;min-height:46px;padding:8px 12px;font-size:16.5px}}
 @media(prefers-reduced-motion:reduce){.ck.in .btn{animation:none}}
 @media(max-width:374px){.ck p{font-size:13px}.ck .no{font-size:14.5px}.cked #join .offer{padding-bottom:0}}
+/* далёкие слайды не считаются, см. far в site.js */
+.deck .scene.far:not(.on):not(.gone){content-visibility:hidden}
+/* отправка анкеты: экран меняется сразу */
+.done{animation:done .35s ease-out}.done:not(.wait){animation-name:done2}@keyframes done{from{opacity:0}}@keyframes done2{from{opacity:0}}
+.done.wait::after{content:"";display:inline-block;width:.38em;height:.38em;margin-left:.45em;border-radius:50%;background:var(--lime);animation:dot .8s ease-in-out infinite alternate}@keyframes dot{from{transform:scale(.45);opacity:.5}}
+@media(max-width:759px){.done{min-height:3.6em}}

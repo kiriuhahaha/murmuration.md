@@ -166,6 +166,21 @@ countdown("ru");
 /* ---------- экраны: одно пролистывание = один блок ---------- */
 const root = document.documentElement, scenes = $$(".scene");
 const deck = scenes.length > 1 && !calm;
+/* клавиатура телефона меняет высоту окна, пока человек заполняет анкету. Ширина та же, поэтому пересчитывать слайды не нужно */
+{
+  let w = innerWidth, typed = -1e4; const field = e => /INPUT|TEXTAREA/.test(e.target.tagName) && !/radio|checkbox/.test(e.target.type);
+  addEventListener("focusin", e => { if (field(e)) typed = Infinity; }); addEventListener("focusout", e => { if (field(e)) typed = performance.now(); });
+  addEventListener("resize", e => { if (innerWidth === w && innerWidth < 1000 && performance.now() - typed < 1200) e.stopImmediatePropagation(); w = innerWidth; }, true);
+}
+/* браузер не считает слайды, до которых ещё далеко: каждое перелистывание дешевле. Соседние всегда готовы */
+let rest = () => {}, allNear = () => {};
+if (deck && window.CSS && CSS.supports("content-visibility", "hidden")) {
+  let t = 0, live = false; const mark = () => mmLater(() => { scenes.forEach((x, k) => x.classList.toggle("far", Math.abs(k - at) > 1)); });
+  rest = ms => { clearTimeout(t); if (live) t = setTimeout(mark, ms); };
+  allNear = () => { scenes.forEach(x => x.classList.remove("far")); rest(2500); };
+  addEventListener("resize", allNear, true); addEventListener("mm-text", allNear, true);
+  const begin = () => setTimeout(() => { live = true; rest(0); }, 4200); if (document.readyState === "complete") begin(); else addEventListener("load", begin, { once: true });
+}
 let at = 0;
 /* каждое слово заголовка получает свою полосу, которая его открывает */
 const split = () => {
@@ -245,6 +260,7 @@ if (deck) {
   const mark = i => [...dots.children].forEach((d, k) => k === i ? d.setAttribute("aria-current", "true") : d.removeAttribute("aria-current"));
   const show = (i, dir, far = false, menu = false) => {
     const s = scenes[i], old = scenes[at], [a, b] = bg.children;
+    s.classList.remove("far"); rest(1500);
     root.style.setProperty("--dir", dir);
     dispatchEvent(new CustomEvent("scene-go", { detail: { from: old, to: s, dir, far, menu } }));
     if (dir && old !== s) { scenes.forEach(x => x.classList.remove("gone")); s.getBoundingClientRect(); old.classList.add("gone"); setTimeout(() => old.classList.remove("gone"), 900); }
@@ -705,15 +721,18 @@ if (form) {
 }
 if (form) form.addEventListener("submit", async e => {
   e.preventDefault(); const btn = $("[type=submit]", form); if (btn.disabled) return;
-  const d = Object.fromEntries(new FormData(form)), picked = $$("input:checked", form), why = picked.map(x => x.nextElementSibling.textContent).join(", "), done = $(".done"), name = btn.textContent;
+  const d = Object.fromEntries(new FormData(form)), picked = $$("input:checked", form), why = picked.map(x => x.nextElementSibling.textContent).join(", "), done = $(".done");
   const text = `${say("Привет. Хочу стать резидентом Murmuration", "Salut. Vreau să devin rezident Murmuration", "Hi. I'd like to become a Murmuration resident")}\n${say("Имя", "Nume", "Name")}: ${d.name}\n${say("Контакт", "Contact", "Contact")}: ${d.contact}${planNow() ? `\n${say("Формат", "Format", "Format")}: ${planNow()}` : ""}${why ? `\n${say("Не хватает", "Mi-ar prinde bine", "What I'm missing")}: ${why}` : ""}`;
   const full = OWNER + "?text=" + encodeURIComponent(text);
   const link = (say, label) => { done.textContent = say + " "; done.append(Object.assign(document.createElement("a"), { href: full, target: "_blank", rel: "noopener", textContent: label })); form.hidden = true; done.hidden = false; };
   if (!FORM) { link(say("Сообщение готово в Telegram. Осталось нажать «Отправить».", "Mesajul e gata în Telegram. Mai rămâne să apeși «Trimite».", "Your message is ready in Telegram. Just press “Send”."), say("Открыть Telegram", "Deschide Telegram", "Open Telegram")); window.open(full, "_blank", "noopener"); return; }
-  btn.disabled = true; btn.textContent = say("Отправляем", "Se trimite", "Sending");
+  btn.disabled = true; const t0 = performance.now();
+  /* экран меняется сразу, ответа таблицы ждём уже на нём. keepalive: заявка дойдёт, даже если страницу закрыли */
+  if (document.activeElement) document.activeElement.blur();
+  done.textContent = say("Отправляем заявку", "Trimitem cererea", "Sending your application"); done.classList.add("wait"); form.hidden = true; done.hidden = false;
   let ok = false; const stop = new AbortController(), t = setTimeout(() => stop.abort(), 25000);
-  try { const r = await fetch(FORM, { method: "POST", body: JSON.stringify({ name: d.name, contact: d.contact, why: (picked.map(x => x.value).join(", ") || (planNow() || window.mmFrom ? "не отметил(а)" : "")) + (planNow() ? ". Формат: " + planNow("ru") : "") + (window.mmFrom ? ". Откуда: " + window.mmFrom : ""), lang: document.documentElement.lang, site: d.site }), signal: stop.signal }); ok = (await r.json()).ok === true; } catch (err) {}
-  clearTimeout(t); btn.disabled = false; btn.textContent = name;
+  try { const r = await fetch(FORM, { method: "POST", keepalive: true, body: JSON.stringify({ name: d.name, contact: d.contact, why: (picked.map(x => x.value).join(", ") || (planNow() || window.mmFrom ? "не отметил(а)" : "")) + (planNow() ? ". Формат: " + planNow("ru") : "") + (window.mmFrom ? ". Откуда: " + window.mmFrom : ""), lang: document.documentElement.lang, site: d.site }), signal: stop.signal }); ok = (await r.json()).ok === true; } catch (err) {}
+  clearTimeout(t); await new Promise(r => setTimeout(r, Math.max(0, 700 - performance.now() + t0))); btn.disabled = false; done.classList.remove("wait");
   dispatchEvent(new CustomEvent("mm-apply", { detail: { ok, name: d.name, plan: planNow("ru"), why: picked.map(x => x.value) } }));
   if (ok) link(say("Заявка у нас. Скоро напишем.", "Am primit cererea. Îți scriem în curând.", "We got your application. We'll write to you soon."), say("Написать первым в Telegram", "Scrie-ne primul în Telegram", "Write to us first on Telegram"));
   else link(say("Заявка не сохранилась. Отправь её в Telegram.", "Cererea nu s-a salvat. Trimite-o prin Telegram.", "Your application wasn't saved. Send it on Telegram."), say("Открыть Telegram", "Deschide Telegram", "Open Telegram"));
