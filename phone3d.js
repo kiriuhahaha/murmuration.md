@@ -87,7 +87,7 @@ const Phone = async (cv, o) => {
   const fine = gl.getExtension("EXT_texture_filter_anisotropic");
   const pics = [o.logo, ...o.shots]; for (let u = 0; u < pics.length; u++) { const src = pics[u]; await new Promise(r => setTimeout(r, 40)); /* по одной, чтобы страница не замирала */ gl.activeTexture(gl.TEXTURE0 + u); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE); if (fine) gl.texParameterf(gl.TEXTURE_2D, fine.TEXTURE_MAX_ANISOTROPY_EXT, 4); }
   gl.uniform1i(U.logo, 0); gl.enable(gl.DEPTH_TEST); gl.clearColor(0, 0, 0, 0);
-  let shown = "", drawn = 0, raf = 0, t0 = 0, box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0, yaw = FRONT, tilt = .07, vel = 0, due = [0, 0], held = false, home = null, story = 0, age = 0; /* yaw, tilt: поворот и наклон, их меняет только рука. story, age: какая сторис и сколько она уже показана */
+  let shown = "", drawn = 0, raf = 0, t0 = 0, box = [1, 1, 1], low = 1, was = 0, slow = 0, seen = 0, yaw = FRONT, tilt = .07, vel = 0, due = [0, 0], held = false, home = null, story = 0, age = 0, run = 0; /* yaw, tilt: поворот и наклон, их меняет только рука. story, age: какая сторис и сколько она уже показана */
   const size = () => { const w = Math.max(1, Math.round(box[0] * box[2] * low)), h = Math.max(1, Math.round(box[1] * box[2] * low)); if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; shown = ""; } gl.viewport(0, 0, w, h); };
   /* держат: идёт точно за рукой. Отпустили: коротко докручивается по инерции и остаётся так, как его повернули */
   const move = dt => {
@@ -103,9 +103,9 @@ const Phone = async (cv, o) => {
     return { yaw: yaw - (1 - i) * 1.5, pitch: tilt - (1 - i) * .35, roll: -.1, y: -(1 - i) * 1.5, x: 0, k: .85 + .15 * i };
   };
   const draw = () => {
-    raf = requestAnimationFrame(draw); const now = performance.now(), t = (clock() - t0) / 1000; if (t < 0) return;
+    raf = requestAnimationFrame(draw); const now = performance.now(); if (clock() < t0) return;
     /* не успеваем: рисуем мельче, зато ровно */
-    if (was) { seen++; if (now - was > 37) slow++; if (seen >= 20) { if (slow >= 7 && low > .55) { low *= .8; size(); } seen = slow = 0; } } const dt = Math.min(.05, was ? (now - was) / 1000 : 0); was = now; move(dt);
+    if (was) { seen++; if (now - was > 37) slow++; if (seen >= 20) { if (slow >= 7 && low > .55) { low *= .8; size(); } seen = slow = 0; } } const dt = Math.min(.05, was ? (now - was) / 1000 : 0); was = now; move(dt); run += Math.min(dt, .024); const t = run; /* время полёта идёт по кадрам: если браузер задумался, телефон продолжает с того же места, а не перескакивает */
     const p = pose(t), key = [p.yaw, p.pitch, p.roll, p.k, p.x, p.y].map(x => x.toFixed(4)).join() + story;
     /* телефон стоит и меняется только полоска сторис: рисуем реже, видеокарта свободна для текста */
     if (key === shown && now - drawn < 60) return; shown = key; drawn = now;
@@ -120,8 +120,9 @@ const Phone = async (cv, o) => {
   return m => {
     if (m.shots) m.shots.forEach((src, u) => { gl.activeTexture(gl.TEXTURE1 + u); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src); gl.generateMipmap(gl.TEXTURE_2D); });
     if (m.box) { box = m.box; size(); }
-    if (m.warm) { gl.uniform1i(U.scr, 1); gl.uniform2f(U.S, 0, 0); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
-    if (m.play) { halt(); t0 = m.play; yaw = FRONT; tilt = .07; vel = story = age = 0; due = [0, 0]; held = false; home = null; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); raf = requestAnimationFrame(draw); }
+    /* репетиция: рисуем телефон в полный размер со всеми фото и сразу стираем, по одному за раз. Тогда к выходу видеокарте нечего готовить */
+    if (m.warm) o.shots.forEach((_, n) => setTimeout(() => { if (raf) return; gl.uniform1i(U.scr, 1 + n); gl.uniform2f(U.pg, n, 0); gl.uniformMatrix3fv(U.M, false, [Math.cos(FRONT), 0, -Math.sin(FRONT), 0, 1, 0, Math.sin(FRONT), 0, Math.cos(FRONT)]); const s = 1.5 / H; gl.uniform2f(U.S, s * box[1] / box[0], s); gl.uniform2f(U.O, 0, 0); gl.drawElements(gl.TRIANGLES, count, gl.UNSIGNED_SHORT, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }, 80 * n));
+    if (m.play) { halt(); t0 = m.play; yaw = FRONT; tilt = .07; vel = story = age = run = 0; due = [0, 0]; held = false; home = null; gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); raf = requestAnimationFrame(draw); }
     if (m.halt) halt(); if (m.stop) { halt(); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); }
     if (m.hold) { held = true; vel = 0; home = null; }   /* зажали: сторис на паузе */
     if (m.turn) { due[0] += m.turn[0]; due[1] += m.turn[1]; } if (m.free !== undefined) { held = false; vel = m.free; }
@@ -187,16 +188,16 @@ const make = () => making || (making = (async () => {
     w.onmessage = e => { const m = e.data; if (m.ready !== undefined) { if (m.ready) send = x => w.postMessage(x); return done(); } if (given) return; clearTimeout(t); if (!m.can) return bad(); given = true; const c = cv.transferControlToOffscreen(); w.postMessage({ cv: c, o }, [c]); };
     w.postMessage({ ask: 1 });
   });
-  if (!send) return; box.classList.add("live"); send({ box: size(), warm: 1 }); if (want) play(0);
-})().catch(() => {}));
+  if (!send) { box.classList.add("flat"); return; } box.classList.add("live"); send({ box: size(), warm: 1 }); if (want) play(0);
+})().catch(() => { if (!send) box.classList.add("flat"); }));
 const play = wait => { if (!seen()) return; want = clock() + wait; if (!send) { make(); return; } playing = 1; send({ box: size(), play: Math.max(want, clock()) }); };
 const stop = now => { want = 0; if (!playing) return; playing = 0; send(now ? { stop: 1 } : { halt: 1 }); };
-/* готовим за слайд до показа, чтобы переход не ждал */
+/* готовим задолго до показа, в паузах, чтобы к переходу всё было готово */
 addEventListener("scene", e => {
   const s = e.detail.el;
   if (s === scene) { const sw = parseFloat(getComputedStyle(root).getPropertyValue("--sw")); play(root.classList.contains("fx-on") && sw ? sw * 1000 - 150 : 200); return; }
   if (playing) { stop(); setTimeout(() => { if (!scene.classList.contains("on")) send({ stop: 1 }); }, 1300); }   /* на время перехода замирает и не мешает */
-  want = 0; if (s === scene.previousElementSibling || s === scene.nextElementSibling) mmLater(() => { if (seen()) return make(); });
+  want = 0; const all = [...document.querySelectorAll(".scene")]; if (!making && all.indexOf(s) >= all.indexOf(scene) - 4) mmLater(() => { if (seen()) return make(); });
 });
 document.addEventListener("visibilitychange", () => { if (document.hidden) stop(1); else if (scene.classList.contains("on")) play(0); });
 addEventListener("resize", () => { if (playing) send({ box: size() }); });
