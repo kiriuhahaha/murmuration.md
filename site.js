@@ -334,8 +334,11 @@ if (deck) {
   document.addEventListener("click", e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; const i = byHash(a.getAttribute("href")); if (i > -1) { e.preventDefault(); visit(i); } });
   addEventListener("hashchange", () => { const i = byHash(location.hash); if (i > -1) visit(i); });
   /* у каждого слайда своя ссылка: адрес меняется, пока человек листает, его можно скопировать и отправить */
-  let link = 0; addEventListener("scene", () => { clearTimeout(link); link = setTimeout(() => { const id = scenes[at].id; try { if (location.hash !== (id ? "#" + id : "")) history.replaceState(null, "", location.pathname + location.search + (id ? "#" + id : "")); } catch (e) {} }, 900); });
-  const first = byHash(location.hash);
+  /* на своём домене адрес понятный: murmuration.md/events, murmuration.md/partners/formats (файлы собирает pages.py). В копиях сайта: #events */
+  const mine = /^(murmuration\.md|localhost)$/.test(location.hostname), biz = document.body.classList.contains("p2");
+  const address = s => { const q = new URLSearchParams(location.search); q.delete("v"); const t = q + "" ? "?" + q : ""; return mine ? (biz ? "/partners" : "") + (s.dataset.url ? "/" + s.dataset.url : biz ? "" : "/") + t : location.pathname + location.search + (s.id ? "#" + s.id : ""); };
+  let link = 0; addEventListener("scene", () => { clearTimeout(link); link = setTimeout(() => { const a = address(scenes[at]); try { if (location.pathname + location.search + location.hash !== a) history.replaceState(null, "", a); } catch (e) {} }, 900); });
+  const named = root.dataset.slide, first = byHash(location.hash) > -1 ? byHash(location.hash) : named ? scenes.findIndex(s => s.dataset.url === named) : 0;
   show(first > 0 ? first : 0, 0);
   requestAnimationFrame(() => requestAnimationFrame(() => root.classList.remove("still")));
 }

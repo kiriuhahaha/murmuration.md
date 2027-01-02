@@ -45,9 +45,9 @@ addEventListener("mm-text", () => { if (ph) ph.register({ "язык": root.lang 
 
 /* окно согласия */
 const T = {
-  ru: ["Мы используем cookie", "Cookie и сервис PostHog помогают анализировать посещения и улучшать сайт. Собираются статистика и записи просмотра страниц, при отправке заявки они связываются с ней.", "Принять", "Отклонить", "Политика конфиденциальности"],
-  ro: ["Folosim cookie-uri", "Cookie-urile și serviciul PostHog ne ajută să analizăm vizitele și să îmbunătățim site-ul. Se colectează statistici și înregistrări ale vizualizării paginilor, iar la trimiterea cererii ele se asociază cu aceasta.", "Accept", "Refuz", "Politica de confidențialitate"],
-  en: ["We use cookies", "Cookies and the PostHog service help us analyse visits and improve the site. Statistics and recordings of page views are collected and linked to your application if you send one.", "Accept", "Decline", "Privacy policy"]
+  ru: ["Мы используем cookie", "Для статистики и записи просмотра сайта.", "Принять", "Отклонить", "Подробнее"],
+  ro: ["Folosim cookie-uri", "Pentru statistici și înregistrarea vizitelor.", "Accept", "Refuz", "Detalii"],
+  en: ["We use cookies", "For statistics and recording site visits.", "Accept", "Decline", "Details"]
 };
 let box = null;
 const words = () => { if (!box) return; const t = T[root.lang] || T.ru; box.setAttribute("aria-label", t[0]); box.querySelector("b").textContent = t[0]; const p = box.querySelector("p"); p.textContent = t[1] + " "; p.append(Object.assign(document.createElement("a"), { href: "legal.html#privacy", textContent: t[4] })); const b = box.querySelectorAll("button"); b[0].textContent = t[2]; b[1].textContent = t[3]; };
@@ -55,7 +55,7 @@ const ask = () => {
   if (box) return;
   box = document.createElement("div"); box.className = "ck"; box.setAttribute("role", "region");
   const logo = $(".brand svg"); if (logo) box.append(logo.cloneNode(true));
-  box.insertAdjacentHTML("beforeend", '<b></b><p></p><div><button class="btn" type="button"></button><button class="btn" type="button"></button></div>'); words();
+  box.insertAdjacentHTML("beforeend", '<b></b><p></p><div><button class="btn" type="button"></button><button class="no" type="button"></button></div>'); words();
   const b = box.querySelectorAll("button"), off = v => { write(v); box.classList.remove("in"); const x = box; box = null; setTimeout(() => x.remove(), 400); if (v === "yes") { start(); if (last) send("слайд", { "слайд": last, "увидел слайдов": far.size }); } };
   b[0].onclick = () => off("yes"); b[1].onclick = () => off("no");
   document.body.append(box); box.offsetWidth; box.classList.add("in");
