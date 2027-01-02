@@ -160,7 +160,7 @@ const flag = (() => {
     const svg = $(".brand svg"), o = { n: phone ? 12 : 18, d: $("path", svg).getAttribute("d"), vb: svg.getAttribute("viewBox").split(" ").map(Number).slice(2), pic };
     const layer = add(document.body, {}, "fx flk"); layer.setAttribute("aria-hidden", "true"); cv = document.createElement("canvas"); cv.className = "swarm"; layer.append(cv);
     const set = ok => { state = ok ? "ok" : "no"; };
-    const here = () => { const s = document.createElement("script"); s.src = "flag-gl.js"; s.onerror = () => set(false); s.onload = async () => { let F = null; try { F = await FlagGL(cv, o); if (F) F.warm(box()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m) : F.run(m); set(!!F); }; document.head.append(s); };
+    const here = () => { const s = document.createElement("script"); s.src = "flag-gl.js"; s.onerror = () => set(false); s.onload = async () => { let F = null; try { F = await FlagGL(cv, o); if (F) await F.warm(box()); } catch (e) { F = null; } if (F) send = m => m.stop ? F.stop() : m.warm ? F.warm(m) : F.run(m); set(!!F); }; document.head.append(s); };
     let w = null, given = false; try { if (cv.transferControlToOffscreen && window.Worker) w = new Worker("flag-gl.js"); } catch (e) {} if (!w) return here();
     const bad = () => { if (given) return set(false); given = true; w.terminate(); here(); }, t = setTimeout(() => { if (!given) bad(); }, 2500);
     w.onerror = bad;

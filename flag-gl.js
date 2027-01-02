@@ -63,6 +63,7 @@ const VP = `attribute vec2 a; uniform vec2 R; uniform vec3 P; varying vec2 v; vo
 /* o: { n: сколько лент, d: контур знака, vb: [ширина, высота], pic: img/lenty-gl.webp } */
 /* видеокарта собирает программу в фоне: пока она не готова, не спрашиваем, иначе браузер замирает на треть секунды */
 const built = async (gl, list) => { const x = gl.getExtension("KHR_parallel_shader_compile"); if (!x) return; const t0 = Date.now(); while (Date.now() - t0 < 9000 && !gl.isContextLost() && !list.every(p => gl.getProgramParameter(p, x.COMPLETION_STATUS_KHR))) await new Promise(r => setTimeout(r, 24)); };
+const nap = () => new Promise(r => setTimeout(r, 70)); /* тяжёлое делаем по кусочку, с паузой между ними */
 self.FlagGL = async (cv, o) => {
   const gl = cv.getContext("webgl", { alpha: true, premultipliedAlpha: true, antialias: true, depth: true, stencil: false, failIfMajorPerformanceCaveat: true }); if (!gl) return null;
   const sh = (type, src) => { const x = gl.createShader(type); gl.shaderSource(x, src); gl.compileShader(x); return x; };
@@ -80,8 +81,8 @@ self.FlagGL = async (cv, o) => {
   const main = gl.createBuffer(), quad = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, quad); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, main); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(V), gl.STATIC_DRAW); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(I), gl.STATIC_DRAW);
   const link = () => { gl.bindBuffer(gl.ARRAY_BUFFER, main); [[3, 0], [4, 12], [4, 28]].forEach(([n, p], i) => { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, n, gl.FLOAT, false, 44, p); }); }; link();
   const Z = 512, x = typeof document === "undefined" ? new OffscreenCanvas(Z, Z) : document.createElement("canvas"); x.width = x.height = Z; const c = x.getContext("2d", { willReadFrequently: /AppleWebKit/.test(navigator.userAgent) && !/Chrom/.test(navigator.userAgent) }), q = Z * .94 / Math.max(...o.vb); c.translate((Z - o.vb[0] * q) / 2, (Z - o.vb[1] * q) / 2); c.scale(q, q); c.fill(new Path2D(o.d), "evenodd");
-  gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, x); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-  gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.pic); [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(x => gl.texParameteri(gl.TEXTURE_2D, ...x)); gl.activeTexture(gl.TEXTURE0);
+  await nap(); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, x); gl.generateMipmap(gl.TEXTURE_2D); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  await nap(); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture()); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, o.pic); [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(x => gl.texParameteri(gl.TEXTURE_2D, ...x)); gl.activeTexture(gl.TEXTURE0);
   gl.enable(gl.BLEND); gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 0); gl.uniform1f(U.n, o.n);
   gl.uniform3f(U.c0, .988, .4, .157); gl.uniform3f(U.c1, .851, 1, .043); gl.uniform3f(U.c2, .024, .208, 1); gl.uniform3f(U.ink, .851, 1, .043);
   let raf = 0, low = 1; const clear = () => gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT), stop = () => { cancelAnimationFrame(raf); raf = 0; clear(); };
@@ -93,7 +94,7 @@ self.FlagGL = async (cv, o) => {
     gl.uniform1f(U.t, t); gl.uniform1f(U.fade, end); gl.drawElements(gl.TRIANGLES, I.length, gl.UNSIGNED_SHORT, 0);
   };
   return {
-    stop, warm: m => { size(m); draw(.3, { back: 1 }); draw(2, { T: 1.3, end: 3 }); clear(); },
+    stop, warm: async m => { await nap(); size(m); clear(); await nap(); draw(.3, { back: 1 }); await nap(); draw(2, { T: 1.3, end: 3 }); clear(); },
     /* m: { w, h, px, hand: [x, y, длина связки], spot: [x, y, масштаб куска фото], back, T, end, t0 } */
     run: m => {
       cancelAnimationFrame(raf); size(m); clear(); gl.uniform3fv(U.G, m.hand); gl.uniform1f(U.back, m.back); gl.uniform1f(U.T, m.T);
@@ -113,7 +114,7 @@ if (typeof document === "undefined") {
   onmessage = async e => {
     const m = e.data;
     if (m.ask) { let ok = false; try { ok = !!self.requestAnimationFrame && !!self.Path2D && !!new OffscreenCanvas(1, 1).getContext("webgl"); } catch (x) {} postMessage({ can: ok }); }
-    else if (m.cv) { try { F = await FlagGL(m.cv, m.o); if (F) F.warm(m.m); } catch (x) { F = null; } postMessage({ ready: !!F }); }
+    else if (m.cv) { try { F = await FlagGL(m.cv, m.o); if (F) await F.warm(m.m); } catch (x) { F = null; } postMessage({ ready: !!F }); }
     else if (F) m.stop ? F.stop() : m.warm ? F.warm(m) : F.run(m);
   };
 }

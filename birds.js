@@ -210,7 +210,7 @@ if (!DECK) addEventListener("scroll", () => { for (const s of document.querySele
 if (!TOUCH) (() => {
   const S = 32, N = 24, k = devicePixelRatio > 1.2 ? 2 : 1, root = document.documentElement, made = {};
   const paint = (a, w, size, hx, hy) => {
-    const c = document.createElement("canvas"); c.width = c.height = S * k; const x = c.getContext("2d"); x.scale(k, k); x.translate(hx, hy); x.rotate(a); x.scale(size, size); if (hx < S / 2) x.translate(-.5, 0);
+    const c = document.createElement("canvas"); c.width = c.height = S * k; const x = c.getContext("2d", { willReadFrequently: true }); x.scale(k, k); x.translate(hx, hy); x.rotate(a); x.scale(size, size); if (hx < S / 2) x.translate(-.5, 0);
     x.strokeStyle = "#13162c"; x.lineWidth = 4.6 / size; x.lineJoin = "round"; swift(x, w, 1); x.fillStyle = L; swift(x, w); return c.toDataURL();
   };
   const css = (u, x, y, last) => (k > 1 ? `image-set(url(${u}) 2x)` : `url(${u})`) + ` ${x} ${y}, ${last}`;
@@ -219,7 +219,7 @@ if (!TOUCH) (() => {
   root.style.setProperty("--aim", aim);
   let q = 20, dx = 0, dy = 0, way = 0, was = "", at = 0;
   const put = () => { const c = get(q, [0, 1, 2, 1][(way / 46 | 0) % 4]); if (c !== was) { was = c; root.style.cursor = c; } };
-  put(); let i = 0; const warm = () => { for (let j = 0; j < 4 && i < N * 3; j++, i++) get(i / 3 | 0, i % 3); if (i < N * 3) setTimeout(warm, 60); }; setTimeout(() => (window.mmLater || setTimeout)(warm), 4200);
+  put(); let i = 0; const warm = () => { for (let j = 0; j < 2 && i < N * 3; j++, i++) get(i / 3 | 0, i % 3); if (i < N * 3) setTimeout(warm, 60); }; setTimeout(() => (window.mmLater || setTimeout)(warm), 4200);
   addEventListener("pointermove", e => {
     if (e.pointerType !== "mouse") return; const a = e.movementX || 0, b = e.movementY || 0; dx = dx * .8 + a; dy = dy * .8 + b; way += Math.hypot(a, b);
     if (e.timeStamp - at < 40 || Math.hypot(dx, dy) < 5) return; at = e.timeStamp; q = (Math.round(Math.atan2(dy, dx) / (Math.PI * 2) * N) + N) % N; put();
