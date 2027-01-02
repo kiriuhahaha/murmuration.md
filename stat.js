@@ -46,7 +46,7 @@ addEventListener("mm-text", () => { if (ph) ph.register({ "язык": root.lang 
 const T = biz ? {
   ru: ["Можно записать ваш визит?", "Увидим, что на сайте вам интересно, и сделаем его понятнее. То, что вы печатаете, не записываем. Используем cookie.", "Можно", "Не нужно", "Подробнее"],
   ro: ["Putem înregistra vizita dvs.?", "Vedem ce vă interesează pe site și îl facem mai clar. Nu înregistrăm ce scrieți. Folosim cookie-uri.", "Da, puteți", "Nu, mersi", "Detalii"],
-  en: ["May we record your visit?", "We'll see what interests you and make the site clearer. What you type is not recorded. We use cookies.", "Yes, you may", "No, thanks", "Details"]
+  en: ["May we record your visit?", "We'll see what interests you and make the site clearer. What you type is not recorded. We use cookies.", "Yes", "No, thanks", "Details"]
 } : {
   ru: ["Можно записать твой визит?", "Увидим, что тебе интересно, и сделаем сайт лучше. То, что ты печатаешь, не записываем. Оставишь заявку, подпишем визит твоим именем. Используем cookie.", "Можно", "Не надо", "Подробнее"],
   ro: ["Putem înregistra vizita ta?", "Vedem ce te interesează și facem site-ul mai bun. Nu înregistrăm ce scrii. Dacă lași o cerere, vizita va avea numele tău. Folosim cookie-uri.", "Da, sigur", "Nu, mersi", "Detalii"],
