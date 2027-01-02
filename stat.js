@@ -1,4 +1,4 @@
-/* Аналитика визитов (PostHog, серверы в ЕС). Ничего не загружается, пока человек не нажал «Можно».
+/* Аналитика визитов (PostHog, серверы в ЕС). Ничего не загружается, пока человек не нажал «Принять».
    KEY: публичный ключ проекта, начинается с phc_. Работает только на murmuration.md: копии и проверки визитами не считаются. */
 (() => {
 const KEY = location.hostname === "murmuration.md" ? "phc_Cjjp3zr77nsJRaAeZnHZHmwP6TvYmeWzxNbjEphtL3Zi" : "", HOST = "https://eu.i.posthog.com", FILES = "https://eu-assets.i.posthog.com/static/1/array.js", MEM = "mm-stat";
@@ -44,14 +44,10 @@ addEventListener("mm-apply", e => { const d = e.detail; send(d.ok ? "отпра�
 addEventListener("mm-text", () => { if (ph) ph.register({ "язык": root.lang }); });
 
 /* окно согласия */
-const T = biz ? {
-  ru: ["Можно записать ваш визит?", "Увидим, что на сайте вам интересно, и сделаем его понятнее. То, что вы печатаете, не записываем. Используем cookie.", "Можно", "Не нужно", "Подробнее"],
-  ro: ["Putem înregistra vizita dvs.?", "Vedem ce vă interesează pe site și îl facem mai clar. Nu înregistrăm ce scrieți. Folosim cookie-uri.", "Da, puteți", "Nu, mersi", "Detalii"],
-  en: ["May we record your visit?", "We'll see what interests you and make the site clearer. What you type is not recorded. We use cookies.", "Yes", "No, thanks", "Details"]
-} : {
-  ru: ["Можно записать твой визит?", "Увидим, что тебе интересно, и сделаем сайт лучше. То, что ты печатаешь, не записываем. Оставишь заявку, подпишем визит твоим именем. Используем cookie.", "Можно", "Не надо", "Подробнее"],
-  ro: ["Putem înregistra vizita ta?", "Vedem ce te interesează și facem site-ul mai bun. Nu înregistrăm ce scrii. Dacă lași o cerere, vizita va avea numele tău. Folosim cookie-uri.", "Da, sigur", "Nu, mersi", "Detalii"],
-  en: ["Can we record your visit?", "We'll see what you like and make the site better. We don't record what you type. If you apply, the visit gets your name. We use cookies.", "Yes, sure", "No, thanks", "Details"]
+const T = {
+  ru: ["Мы используем cookie", "Cookie и сервис PostHog помогают анализировать посещения и улучшать сайт. Собираются статистика и записи просмотра страниц, при отправке заявки они связываются с ней.", "Принять", "Отклонить", "Политика конфиденциальности"],
+  ro: ["Folosim cookie-uri", "Cookie-urile și serviciul PostHog ne ajută să analizăm vizitele și să îmbunătățim site-ul. Se colectează statistici și înregistrări ale vizualizării paginilor, iar la trimiterea cererii ele se asociază cu aceasta.", "Accept", "Refuz", "Politica de confidențialitate"],
+  en: ["We use cookies", "Cookies and the PostHog service help us analyse visits and improve the site. Statistics and recordings of page views are collected and linked to your application if you send one.", "Accept", "Decline", "Privacy policy"]
 };
 let box = null;
 const words = () => { if (!box) return; const t = T[root.lang] || T.ru; box.setAttribute("aria-label", t[0]); box.querySelector("b").textContent = t[0]; const p = box.querySelector("p"); p.textContent = t[1] + " "; p.append(Object.assign(document.createElement("a"), { href: "legal.html#privacy", textContent: t[4] })); const b = box.querySelectorAll("button"); b[0].textContent = t[2]; b[1].textContent = t[3]; };
